@@ -6,7 +6,7 @@ the template locally.
 
 ## What the scaffold changes
 
-`scripts/scaffold.sh <go|dotnet|svelte|none> [--tenancy] [name]` runs once in a repository created from
+`scripts/scaffold.sh <go|dotnet|svelte|none|manifests> [--tenancy] [name]` runs once in a repository created from
 this template. `name` defaults to the checkout's directory name and must be a DNS-1123 label equal
 to the repository name.
 
@@ -26,10 +26,17 @@ to the repository name.
   `scripts/rename-placeholders.sh` renames `deploy/` (below). Without it, all of them are
   removed and the tenant-only template files are added to `.templatesyncignore`, so template-sync
   never brings them back.
+- **Manifests only.** `manifests` makes a platform tenant that has no image, such as a set of
+  Crossplane managed resources, and implies `--tenancy`. It keeps the placeholder `stack` job (replace
+  it with a check that validates `deploy/` against the schemas of what reconciles it), the
+  delivery-input job without its image build, `cd.yaml` and `renovate.json`. It removes the
+  Dockerfile, the image's Dependabot entry and the example app, and leaves `deploy/` as an empty
+  Kustomization. `cd.yaml` publishes `deploy/` alone (`mode: manifests`) whenever the repository has
+  no `Dockerfile`, so the same template-owned workflow serves both kinds of tenant.
 - **Template machinery.** `stacks/`, the scaffold, the template's own validation workflows and its
   scaffold-time tests are removed; `.templatesyncignore` already lists each of them.
 
-The edits follow `stack`, `lint`, `tenancy` and `template` markers in `ci.yaml`, `dependabot.yml`
+The edits follow `stack`, `lint`, `tenancy`, `image`, `manifests` and `template` markers in `ci.yaml`, `dependabot.yml`
 and `AGENTS.md`, so none are left behind. The CI aggregate consumes `needs.*.result`, so dropping a job
 and its `needs` entry leaves nothing else to edit. The scaffold refuses an unknown stack or option,
 an invalid name, a second run and the upstream template checkout before it changes anything.

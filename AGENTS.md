@@ -31,8 +31,15 @@ Kustomize app (a platform **tenant**).
 <!-- stack:end -->
 
 <!-- tenancy:begin -->
+<!-- image:begin -->
 Keep CI's delivery-input gate: build the tenant image and render `deploy/` before merge,
 then include every job in `ci-required-checks`.
+<!-- image:end -->
+<!-- manifests:begin -->
+Keep CI's delivery-input gate: render `deploy/` before merge, then include every job in
+`ci-required-checks`. Replace the placeholder `stack` job with a check that validates every
+resource against the schema of the Crossplane provider or controller that reconciles it.
+<!-- manifests:end -->
 <!-- tenancy:end -->
 
 ## Structure
@@ -40,11 +47,20 @@ then include every job in `ci-required-checks`.
 - `.github/workflows/` — `ci.yaml` (PR gate) and `release.yaml` (semantic-release on
   `main`).
 <!-- tenancy:begin -->
+<!-- image:begin -->
 - `deploy/` — Kustomize manifests for the platform cluster (Deployment, Service,
   HTTPRoute, an optional CNPG Cluster, and — when the app needs secrets — a
   namespaced `SecretStore` + `ExternalSecret` sourcing them from OpenBao).
 - `.github/workflows/cd.yaml` — publishes the signed image and manifests artifact on
   `v*` tags.
+<!-- image:end -->
+<!-- manifests:begin -->
+- `deploy/` — the Kustomize manifests the platform applies, such as Crossplane managed
+  resources, and nothing else. Credentials come from the platform, never from here.
+- `.github/workflows/cd.yaml` — publishes `deploy/` as the signed manifests artifact on
+  `v*` tags. There is no image: CD publishes manifests alone while the repository has no
+  `Dockerfile`.
+<!-- manifests:end -->
 <!-- tenancy:end -->
 
 ## Maintenance (autonomous AI engineer)

@@ -2,8 +2,8 @@ version: 2
 updates:
   # template:begin
   # scripts/scaffold.sh appends the chosen stack's ecosystem, deletes the docker entry
-  # without --tenancy, and deletes every line and block marked `template`: those only keep
-  # this template's own stack sources current.
+  # without --tenancy or for a manifests-only tenant, and deletes every line and block
+  # marked `template`: those only keep this template's own stack sources current.
   # template:end
   # This file is yours and listed in `.templatesyncignore`: add the ecosystems your
   # application needs here.
@@ -42,6 +42,7 @@ updates:
         - "devantler-tech/*"
 
   # tenancy:begin
+  # image:begin
   - package-ecosystem: docker
     directories:
       - /
@@ -56,6 +57,7 @@ updates:
       include: "scope"
     cooldown:
       default-days: 7
+  # image:end
   # tenancy:end
 
   # template:begin
