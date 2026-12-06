@@ -116,8 +116,12 @@ validate_publish_workflow() {
 	yq eval-all -e '[.] | length == 1' "$workflow_file" >/dev/null ||
 		fail "tenant publish workflow must contain exactly one YAML document"
 	# Workflow-level env and defaults can also change the action's execution.
+	# A tenant with a Dockerfile publishes its image pinned into its Deployment; a
+	# manifests-only tenant has none and publishes deploy/ alone.
 	# shellcheck disable=SC2016
-	publish_manifest_choice='${{ hashFiles('\''deploy/base/deployment.yaml'\'') != '\'''\'' && '\''base/deployment.yaml'\'' || '\''deployment.yaml'\'' }}' \
+	publish_mode_choice='${{ hashFiles('\''Dockerfile'\'') != '\'''\'' && '\''deployment'\'' || '\''manifests'\'' }}' \
+	publish_name_choice='${{ hashFiles('\''Dockerfile'\'') != '\'''\'' && github.event.repository.name || '\'''\'' }}' \
+	publish_manifest_choice='${{ hashFiles('\''Dockerfile'\'') != '\'''\'' && (hashFiles('\''deploy/base/deployment.yaml'\'') != '\'''\'' && '\''base/deployment.yaml'\'' || '\''deployment.yaml'\'') || '\'''\'' }}' \
 		yq eval -e '
 		(keys - ["name", "on", "permissions", "jobs"] | length) == 0
 		and (.permissions | length) == 0
@@ -149,11 +153,10 @@ validate_publish_workflow() {
 		and (.jobs.publish.steps[2] | keys | sort | join(",")) == "id,name,uses,with"
 		and .jobs.publish.steps[2].id == "publish"
 		and (.jobs.publish.steps[2].uses | test("^devantler-tech/[.]github/actions/publish-app@[0-9a-f]{40}$"))
-		and (.jobs.publish.steps[2].with | keys | sort | join(",")) == "app-manifest,app-name"
-		and .jobs.publish.steps[2].with."app-name" == "${{ github.event.repository.name }}"
-		and (.jobs.publish.steps[2].with."app-manifest" == "base/deployment.yaml"
-			or .jobs.publish.steps[2].with."app-manifest" == "deployment.yaml"
-			or .jobs.publish.steps[2].with."app-manifest" == strenv(publish_manifest_choice))
+		and (.jobs.publish.steps[2].with | keys | sort | join(",")) == "app-manifest,app-name,mode"
+		and .jobs.publish.steps[2].with.mode == strenv(publish_mode_choice)
+		and .jobs.publish.steps[2].with."app-name" == strenv(publish_name_choice)
+		and .jobs.publish.steps[2].with."app-manifest" == strenv(publish_manifest_choice)
 	' "$workflow_file" >/dev/null ||
 		fail "tenant publish workflow no longer has the minimal own-release signing frame"
 	# This exercises the decoded matcher with a fixed sample release, without
@@ -932,6 +935,10 @@ run_publish_mutation "producer action changed" \
 	'.jobs.publish.steps[2].uses = "devantler-tech/.github/actions/other@47f0d9b632581a613963a2d25c243713f24c32a0"'
 run_publish_mutation "application identity hard-coded" \
 	'.jobs.publish.steps[2].with."app-name" = "app"'
+run_publish_mutation "publication mode fixed to manifests" \
+	'.jobs.publish.steps[2].with.mode = "manifests"'
+run_publish_mutation "publication mode left to the action default" \
+	'del(.jobs.publish.steps[2].with.mode)'
 run_publish_mutation "checkout keeps its credentials" \
 	'.jobs.publish.steps[1].with."persist-credentials" = true'
 run_publish_mutation "shared and own publisher combined" \

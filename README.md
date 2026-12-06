@@ -18,9 +18,11 @@ flowchart LR
     scaffold --> dotnet[.NET service]
     scaffold --> svelte[SvelteKit app]
     scaffold --> none[Your own stack]
+    scaffold --> manifests[Manifests only]
     go & dotnet & svelte & none --> tenancy{--tenancy?}
     tenancy -- yes --> tenant[Platform tenant: deploy/, signed image and manifests, delivery gates]
     tenancy -- no --> app[Application: CI and releases only]
+    manifests --> mtenant[Platform tenant: deploy/, signed manifests, delivery gates]
 ```
 
 ## What you get
@@ -31,6 +33,7 @@ flowchart LR
 | `dotnet` | An ASP.NET Core minimal API on .NET 11 with OpenFeature, xUnit v3 tests and warnings-as-errors analyzers, built and tested in CI |
 | `svelte` | A SvelteKit 3 and Svelte 5 app on Node 26 with `adapter-node`, OpenFeature, Vitest, svelte-check and ESLint |
 | `none` | A placeholder CI job for a stack you bring yourself; with `--tenancy` also a placeholder Dockerfile, otherwise you add your own build files |
+| `manifests` | A platform tenant with no image, such as a set of Crossplane managed resources: an empty `deploy/`, a signed manifests release on every `v*` tag, and CI that renders `deploy/` before merge. It implies `--tenancy` |
 | `--tenancy` | `deploy/` Kustomize manifests, a signed image and manifests release on every `v*` tag, and CI that builds the image and renders `deploy/` before merge |
 
 Every stack serves a placeholder page at `GET /` on port 3000, which is where the tenant's probes
@@ -113,7 +116,9 @@ Default PR CI always builds the tenant image and renders `deploy/` before merge,
 secrets or write authority. Keep the `delivery-inputs` job and its entry in
 `ci-required-checks` when you change the stack job. This catches the same image and manifest
 failures in the pull request that introduced them instead of during release or reconciliation.
-An application scaffolded without `--tenancy` has no such job.
+An application scaffolded without `--tenancy` has no such job. A `manifests` tenant has no
+image, so its `delivery-inputs` job only renders `deploy/` and its release publishes `deploy/`
+alone.
 
 After authorized App setup and platform registration, eligible Conventional Commits can produce
 tags that trigger the signed publishing pipeline. Neither a local render nor the presence of

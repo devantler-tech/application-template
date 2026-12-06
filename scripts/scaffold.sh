@@ -1,12 +1,14 @@
 #!/usr/bin/env sh
 # scaffold.sh — turn a repository created from this template into your application.
 #
-# Usage: scripts/scaffold.sh <go|dotnet|svelte|none> [--tenancy] [name]
+# Usage: scripts/scaffold.sh <go|dotnet|svelte|none|manifests> [--tenancy] [name]
 #
 #   go, dotnet, svelte
 #               lay that stack's source, tests, lint config, Dockerfile and CI job
 #               over the template, from stacks/<stack>/.
 #   none        keep the placeholder CI job and Dockerfile and bring your own stack.
+#   manifests   a platform tenant with no image that publishes only deploy/, such as
+#               Crossplane managed resources. It implies --tenancy.
 #   --tenancy   make the application a devantler-tech platform tenant: keep deploy/,
 #               the signed CD publish and the CI gates that guard it, renamed to the
 #               application. Without it, all of them are removed.
@@ -27,7 +29,7 @@ fail() {
 }
 
 usage() {
-	sed -n '4,14p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
+	sed -n '4,16p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
 }
 
 stack=''
@@ -59,7 +61,8 @@ if [ -z "$stack" ]; then
 fi
 case $stack in
 go | dotnet | svelte | none) ;;
-*) fail "unknown stack '$stack': choose go, dotnet, svelte or none" ;;
+manifests) tenancy=1 ;;
+*) fail "unknown stack '$stack': choose go, dotnet, svelte, none or manifests" ;;
 esac
 
 name=${name:-$(basename -- "$repo_root")}
@@ -167,6 +170,20 @@ trap 'rm -rf "$work"' EXIT
 if [ "$stack" = none ]; then
 	keep stack "$ci"
 	keep stack AGENTS.md
+elif [ "$stack" = manifests ]; then
+	# No source to build: the placeholder `stack` job is where the tenant validates its
+	# manifests against the schemas of whatever reconciles them.
+	keep stack "$ci"
+	cat >"$work/agents-stack.md" <<'EOF'
+- Kubernetes manifests rendered with Kustomize, such as Crossplane managed resources
+- <the Crossplane provider or controller that reconciles them, and the version the platform pins>
+
+## Validation
+
+<Mirror CI (`.github/workflows/ci.yaml`): `kubectl kustomize deploy/` and the schema check that
+replaces the placeholder `stack` job.>
+EOF
+	replace stack AGENTS.md "$work/agents-stack.md"
 else
 	source_dir=stacks/$stack
 	# Copy the stack's files over the template. The fragments are merged below,
@@ -242,7 +259,31 @@ if [ "$tenancy" -eq 1 ]; then
 	keep tenancy "$ci"
 	keep tenancy "$dependabot"
 	keep tenancy AGENTS.md
-	sh scripts/rename-placeholders.sh "$name"
+	if [ "$stack" = manifests ]; then
+		# No image: CD publishes deploy/ alone while there is no Dockerfile, so drop the
+		# image, its CI build and its Dependabot entry, and start deploy/ empty.
+		for file in "$ci" "$dependabot" AGENTS.md; do
+			drop image "$file"
+			keep manifests "$file"
+		done
+		rm -rf deploy Dockerfile .dockerignore
+		mkdir deploy
+		cat >deploy/kustomization.yaml <<'EOF'
+# What the platform applies for this tenant, such as Crossplane managed resources.
+# Each release publishes this directory, and only this directory, as the signed
+# manifests artifact, and the platform's Flux Kustomization builds this file at the
+# artifact root. List each manifest file under `resources`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []
+EOF
+	else
+		for file in "$ci" "$dependabot" AGENTS.md; do
+			keep image "$file"
+			drop manifests "$file"
+		done
+		sh scripts/rename-placeholders.sh "$name"
+	fi
 else
 	drop tenancy "$ci"
 	drop tenancy "$dependabot"
@@ -279,6 +320,7 @@ rmdir scripts 2>/dev/null || true
 
 tenant=no
 [ "$tenancy" -eq 0 ] || tenant=yes
+[ "$stack" != manifests ] || tenant="yes, manifests only"
 echo "Scaffolded '$name' (stack: $stack, platform tenant: $tenant)."
 echo "Next: review 'git status' and 'git diff', replace README.md and CONTRIBUTING.md with your own,"
 echo "and fill in the remaining placeholders in AGENTS.md."

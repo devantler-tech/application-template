@@ -70,7 +70,12 @@ jobs:
         run: bash scripts/validate-workflow-queues.test.sh
       # template:end
 
+  # image:begin
   # Validates the two tenant-owned artifacts that CD publishes: the image and deploy/.
+  # image:end
+  # manifests:begin
+  # Validates the one tenant-owned artifact that CD publishes: deploy/.
+  # manifests:end
   delivery-inputs:
     name: Delivery inputs
     runs-on: ubuntu-latest
@@ -85,10 +90,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # image:begin
       - name: 🐳 Build tenant image
         run: docker build --tag tenant-delivery-check .
         shell: bash
         working-directory: .
+      # image:end
       - name: 🧱 Render tenant manifests
         run: kubectl kustomize deploy/ >/dev/null
         shell: bash

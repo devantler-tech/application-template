@@ -34,6 +34,10 @@ jobs:
       - name: 📦 Publish signed application
         id: publish
         uses: devantler-tech/.github/actions/publish-app@ea399e787e257e098f0bdd195baea3a15b940285 # v23.15.2
+        # A tenant with a Dockerfile builds its image and pins it into its Deployment. A
+        # tenant without one, such as a set of Crossplane managed resources, publishes
+        # deploy/ alone.
         with:
-          app-name: ${{ github.event.repository.name }}
-          app-manifest: ${{ hashFiles('deploy/base/deployment.yaml') != '' && 'base/deployment.yaml' || 'deployment.yaml' }}
+          mode: ${{ hashFiles('Dockerfile') != '' && 'deployment' || 'manifests' }}
+          app-name: ${{ hashFiles('Dockerfile') != '' && github.event.repository.name || '' }}
+          app-manifest: ${{ hashFiles('Dockerfile') != '' && (hashFiles('deploy/base/deployment.yaml') != '' && 'base/deployment.yaml' || 'deployment.yaml') || '' }}

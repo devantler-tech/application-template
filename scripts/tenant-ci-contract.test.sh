@@ -25,6 +25,17 @@ validate_contract() {
 	agents_file=$4
 	ignore_file=$5
 	reference_file=$6
+	# A manifests-only tenant (scaffold stack `manifests`) has no image: its delivery job
+	# renders deploy/ and builds nothing.
+	if [ "$manifests_only" -eq 1 ]; then
+		delivery_steps=3
+		render_index=2
+		image_builds=0
+	else
+		delivery_steps=4
+		render_index=3
+		image_builds=1
+	fi
 
 	assert_ci() {
 		description=$1
@@ -60,7 +71,7 @@ validate_contract() {
 	assert_ci "delivery job must not set an environment" \
 		'(.jobs."delivery-inputs" | has("env") | not)'
 	assert_ci "delivery job must contain exactly the audited steps" \
-		'(.jobs."delivery-inputs".steps | length) == 4'
+		'(.jobs."delivery-inputs".steps | length) == '"$delivery_steps"
 	assert_ci "delivery steps must not set an environment" '
 		[.jobs."delivery-inputs".steps[] | select(has("env"))]
 		| length == 0
@@ -80,18 +91,20 @@ validate_contract() {
 		and (.jobs."delivery-inputs".steps[1].uses | test("^actions/checkout@[0-9a-f]{40}$"))
 		and (.jobs."delivery-inputs".steps[1].with."persist-credentials" == false)
 	'
-	assert_ci "image-build step must have only audited keys" '
+	if [ "$manifests_only" -eq 0 ]; then
+		assert_ci "image-build step must have only audited keys" '
 		((.jobs."delivery-inputs".steps[2] | keys | sort | join(",")) == "name,run,shell,working-directory")
 		and (.jobs."delivery-inputs".steps[2].run == "docker build --tag tenant-delivery-check .")
 		and (.jobs."delivery-inputs".steps[2].shell == "bash")
 		and (.jobs."delivery-inputs".steps[2]."working-directory" == ".")
-	'
-	assert_ci "manifest-render step must have only audited keys" '
-		((.jobs."delivery-inputs".steps[3] | keys | sort | join(",")) == "name,run,shell,working-directory")
-		and (.jobs."delivery-inputs".steps[3].run == "kubectl kustomize deploy/ >/dev/null")
-		and (.jobs."delivery-inputs".steps[3].shell == "bash")
-		and (.jobs."delivery-inputs".steps[3]."working-directory" == ".")
-	'
+		'
+	fi
+	assert_ci "manifest-render step must have only audited keys" "
+		((.jobs.\"delivery-inputs\".steps[$render_index] | keys | sort | join(\",\")) == \"name,run,shell,working-directory\")
+		and (.jobs.\"delivery-inputs\".steps[$render_index].run == \"kubectl kustomize deploy/ >/dev/null\")
+		and (.jobs.\"delivery-inputs\".steps[$render_index].shell == \"bash\")
+		and (.jobs.\"delivery-inputs\".steps[$render_index].\"working-directory\" == \".\")
+	"
 	assert_ci "delivery job must have one permission" \
 		'(.jobs."delivery-inputs".permissions | length) == 1'
 	assert_ci "delivery job must have contents-read only" \
@@ -118,11 +131,10 @@ validate_contract() {
 			and .with."persist-credentials" == false
 		)] | length == 1
 	'
-	assert_ci "tenant image build is missing" '
+	assert_ci "tenant image build is missing, or present without an image" '
 		[.jobs."delivery-inputs".steps[] | select(
 			(.run // "") == "docker build --tag tenant-delivery-check ."
-		)] | length == 1
-	'
+		)] | length == '"$image_builds"
 	assert_ci "tenant manifest render is missing" '
 		[.jobs."delivery-inputs".steps[] | select(
 			(.run // "") == "kubectl kustomize deploy/ >/dev/null"
@@ -203,17 +215,29 @@ validate_contract() {
 		"$readme_file" || fail "README omits the delivery-input invariant"
 	grep -Fq 'sh scripts/tenant-ci-contract.test.sh' "$reference_file" ||
 		fail "reference local validation omits the tenant CI contract"
-	# shellcheck disable=SC2016
-	tr '\n' ' ' < "$agents_file" |
-		grep -Fq 'build the tenant image and render `deploy/` before merge' ||
-		fail "scaffolded validation guidance omits the delivery-input invariant"
+	if [ "$manifests_only" -eq 1 ]; then
+		# shellcheck disable=SC2016
+		tr '\n' ' ' < "$agents_file" |
+			grep -Fq 'gate: render `deploy/` before merge' ||
+			fail "scaffolded validation guidance omits the delivery-input invariant"
+		if tr '\n' ' ' < "$agents_file" | grep -Fq 'build the tenant image'; then
+			fail "scaffolded validation guidance asks a manifests-only tenant to build an image"
+		fi
+	else
+		# shellcheck disable=SC2016
+		tr '\n' ' ' < "$agents_file" |
+			grep -Fq 'build the tenant image and render `deploy/` before merge' ||
+			fail "scaffolded validation guidance omits the delivery-input invariant"
+	fi
 	grep -Fxq 'scripts/tenant-ci-contract.test.sh' "$ignore_file" ||
 		fail ".templatesyncignore lacks the scaffold-only tenant CI contract"
 }
 
-if [ "${1:-}" = "--validate" ]; then
+manifests_only=0
+if [ "${1:-}" = "--validate" ] || [ "${1:-}" = "--validate-manifests" ]; then
 	[ "$#" -eq 7 ] ||
-		fail "usage: $0 --validate <ci> <scaffold> <README> <AGENTS> <templatesyncignore> <reference>"
+		fail "usage: $0 --validate|--validate-manifests <ci> <scaffold> <README> <AGENTS> <templatesyncignore> <reference>"
+	[ "$1" = "--validate" ] || manifests_only=1
 	validate_contract "$2" "$3" "$4" "$5" "$6" "$7"
 	exit 0
 fi

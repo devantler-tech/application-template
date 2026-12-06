@@ -9,7 +9,8 @@ on:
 permissions: {}
 
 # Template-only. Scaffolds each stack as a platform tenant in a disposable copy,
-# then builds, tests and lints it, renders deploy/, builds the image and runs it
+# then builds, tests and lints it, renders deploy/, and, unless it is the
+# manifests-only tenant, builds the image and runs it
 # under the platform's restricted container settings to check it serves GET /,
 # which the probes call. scripts/scaffold.test.sh (in Validate Scaffold) covers
 # the files each combination leaves; this covers whether they work. Applications
@@ -26,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [go, dotnet, svelte, none]
+        stack: [go, dotnet, svelte, none, manifests]
     steps:
       - name: 🔒 Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -112,11 +113,14 @@ jobs:
         working-directory: ${{ env.APP }}
         run: kubectl kustomize deploy/ >/dev/null
       - name: 🐳 Build image
+        # A manifests-only tenant has no image to build or serve.
+        if: matrix.stack != 'manifests'
         working-directory: ${{ env.APP }}
         run: docker build --tag demo-app .
       # The settings deploy/deployment.yaml enforces: non-root user 1000, a
       # read-only root filesystem with a writable /tmp, and no capabilities.
       - name: 🚦 Serve GET /
+        if: matrix.stack != 'manifests'
         run: |
           set -eu
           docker run --detach --name demo-app --read-only --tmpfs /tmp \

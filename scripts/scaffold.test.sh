@@ -46,7 +46,7 @@ ignored() {
 
 # markers_in <file> — print every scaffold marker left in a file.
 markers_in() {
-	grep -nE '(#|<!--) (stack|tenancy|template|lint):(begin|end)| # (tenancy|template|lint)$' "$1" || true
+	grep -nE '(#|<!--) (stack|tenancy|template|lint|image|manifests):(begin|end)| # (tenancy|template|lint|image|manifests)$' "$1" || true
 }
 
 # The marker check must see the markers the unscaffolded template carries.
@@ -203,6 +203,35 @@ check_none() {
 	grep -q '<language / framework>' "$dir/AGENTS.md" || fail "$label: the stack placeholders were removed"
 }
 
+# A manifests-only tenant: deploy/ and the signed manifests publish, no image anywhere.
+check_manifests() {
+	dir=$1
+	for path in deploy/kustomization.yaml .github/workflows/cd.yaml renovate.json; do
+		[ -e "$dir/$path" ] || fail "$label: tenant $path is missing"
+	done
+	for path in Dockerfile .dockerignore deploy/deployment.yaml deploy/httproute.yaml; do
+		[ ! -e "$dir/$path" ] || fail "$label: a manifests-only tenant still has $path"
+	done
+	yq eval -e '.kind == "Kustomization" and (.resources | length) == 0' "$dir/deploy/kustomization.yaml" >/dev/null ||
+		fail "$label: deploy/ does not start as an empty Kustomization"
+	yq eval -e '.jobs."delivery-inputs" and .jobs."workflow-queues"' \
+		"$dir/.github/workflows/ci.yaml" >/dev/null || fail "$label: the tenant CI gates are missing"
+	yq eval -e '[.jobs."delivery-inputs".steps[] | select((.run // "") | test("docker"))] | length == 0' \
+		"$dir/.github/workflows/ci.yaml" >/dev/null || fail "$label: CI still builds an image"
+	yq eval -e '[.updates[] | select(."package-ecosystem" == "docker")] | length == 0' \
+		"$dir/.github/dependabot.yml" >/dev/null || fail "$label: Dependabot still updates an image"
+	[ "$(yq eval '.jobs.stack.name' "$dir/.github/workflows/ci.yaml")" = Stack ] ||
+		fail "$label: the placeholder stack job was replaced"
+	grep -q 'Crossplane managed resources' "$dir/AGENTS.md" || fail "$label: AGENTS.md does not describe the manifests"
+	if grep -q 'image and manifests artifact' "$dir/AGENTS.md"; then
+		fail "$label: AGENTS.md still describes an image"
+	fi
+	sh "$repo_root/scripts/tenant-ci-contract.test.sh" --validate-manifests \
+		"$dir/.github/workflows/ci.yaml" "$repo_root/.github/workflows/validate-scaffold.yaml" \
+		"$repo_root/README.md" "$dir/AGENTS.md" "$repo_root/.templatesyncignore" \
+		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
+}
+
 for stack in go dotnet svelte none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
@@ -222,6 +251,24 @@ for stack in go dotnet svelte none; do
 		echo "ok: $label"
 	done
 done
+
+# The manifests stack implies --tenancy and needs no other build files.
+stack=manifests
+label=manifests/tenancy
+dir=$work/manifests/demo-app
+copy_template "$dir"
+sh "$dir/scripts/scaffold.sh" manifests >"$work/out" 2>&1 ||
+	{ cat "$work/out" >&2; fail "$label: scaffold failed"; }
+check_manifests "$dir"
+check_common "$dir"
+echo "ok: $label"
+
+# Passing --tenancy as well changes nothing.
+dir=$work/manifests-explicit/checkout
+copy_template "$dir"
+sh "$dir/scripts/scaffold.sh" manifests --tenancy widget >/dev/null
+check_manifests "$dir"
+echo "ok: manifests with --tenancy and an explicit name"
 
 # An explicit name wins over the directory name.
 dir=$work/named/checkout
@@ -299,4 +346,4 @@ fi
 grep -q 'already scaffolded' "$work/out" || fail "a second run was refused for the wrong reason"
 echo "ok: refuses a second run"
 
-echo "PASS: scaffold (8 combinations, explicit name and refusals)"
+echo "PASS: scaffold (9 combinations, explicit name and refusals)"
