@@ -274,16 +274,19 @@ validate_platform() {
 
 	yq eval-all -e '[.] | length == 1' "$rgd" >/dev/null ||
 		fail "Platform KRO Tenant must contain exactly one YAML document"
-	# The template validates Platform main while the unused SOPS shape is retired.
-	legacy_sops=$(yq eval -r '.spec.schema.spec | has("sops")' "$rgd")
-	if [ "$legacy_sops" = true ]; then
+	# Identify the running mode by the reconciler's condition. The schema may
+	# retain an inert sops field after the optional reconciler is removed.
+	resource_when=$(yq eval -r '.spec.resources[] | select(.id == "kustomization") | .includeWhen | join("|")' "$rgd")
+	if [ "$resource_when" = "$kustomization_legacy_when" ]; then
 		expected_kustomization_when=$kustomization_legacy_when
+		expected_reconciler_count=2
 		# shellcheck disable=SC2016
 		yq eval -e '
 			([.spec.resources[] | select(.id == "kustomizationSops")]) as $variants
 			| $variants[0] as $variant
 			| $variant.template as $kustomization
-			| (($variants | length) == 1
+			| ((.spec.schema.spec | has("sops"))
+			and ($variants | length) == 1
 			and ($variant.includeWhen | join("|")) == strenv(kustomization_sops_when)
 			and $kustomization.kind == "Kustomization"
 			and $kustomization.metadata.namespace == "${tenantNamespace.metadata.name}"
@@ -295,11 +298,13 @@ validate_platform() {
 		' "$rgd" >/dev/null || fail "Platform KRO Tenant no longer provides the legacy SOPS envelope"
 	else
 		expected_kustomization_when=$kustomization_when
+		expected_reconciler_count=1
 		yq eval -e '[.spec.resources[] | select(.id == "kustomizationSops")] | length == 0' "$rgd" >/dev/null ||
 			fail "Platform KRO Tenant still generates the retired SOPS Kustomization"
 	fi
 	# shellcheck disable=SC2016
-	EXPECTED_KUSTOMIZATION_WHEN="$expected_kustomization_when" yq eval -e '
+	EXPECTED_KUSTOMIZATION_WHEN="$expected_kustomization_when" \
+	EXPECTED_RECONCILER_COUNT="$expected_reconciler_count" yq eval -e '
 		(.spec.resources[] | select(.id == "tenantNamespace").template) as $namespace
 		| (.spec.resources[] | select(.id == "serviceAccount")) as $serviceAccountResource
 		| $serviceAccountResource.template as $serviceAccount
@@ -351,6 +356,7 @@ validate_platform() {
 		and $roleBinding.subjects[0].name == "${serviceAccount.metadata.name}"
 		and $roleBinding.subjects[0].namespace == "${tenantNamespace.metadata.name}"
 		and ([.spec.resources[] | select(.id == "kustomization")] | length) == 1
+		and ([.spec.resources[] | select(.template.kind == "Kustomization")] | length) == env(EXPECTED_RECONCILER_COUNT)
 		and ($kustomizationResource.includeWhen | join("|")) == strenv(EXPECTED_KUSTOMIZATION_WHEN)
 		and .spec.schema.types.TenantSource.reconcileApplication == "boolean | default=true validation=\"self || !oldSelf\""
 		and $kustomization.kind == "Kustomization"
@@ -819,6 +825,8 @@ run_mutation "KRO non-SOPS target namespace removed" "$rgd_path" \
 	'del(.spec.resources[] | select(.id == "kustomization").template.spec.targetNamespace)'
 run_mutation "KRO reconciler kind changed" "$rgd_path" \
 	'(.spec.resources[] | select(.id == "kustomization").template.kind) = "ConfigMap"'
+run_mutation "KRO duplicate application reconciler added" "$rgd_path" \
+	'.spec.resources += [.spec.resources[] | select(.id == "kustomization") | .id = "alternateKustomization"]'
 # This is the literal KRO CEL expression written into the mutant.
 # shellcheck disable=SC2016
 run_mutation "KRO activation predicates overlap" "$rgd_path" \
@@ -849,8 +857,8 @@ run_mutation "KRO non-SOPS artifact source disconnected" "$rgd_path" \
 	'del(.spec.resources[] | select(.id == "kustomization").template.spec.sourceRef)'
 run_mutation "KRO non-SOPS artifact source crosses namespace" "$rgd_path" \
 	'(.spec.resources[] | select(.id == "kustomization").template.spec.sourceRef.namespace) = "another-tenant"'
-baseline_has_sops=$(yq eval -r '.spec.schema.spec | has("sops")' "$baseline/$rgd_path")
-if [ "$baseline_has_sops" = true ]; then
+baseline_legacy_reconciler_count=$(yq eval -r '[.spec.resources[] | select(.id == "kustomizationSops")] | length' "$baseline/$rgd_path")
+if [ "$baseline_legacy_reconciler_count" -eq 1 ]; then
 	run_mutation "KRO SOPS reconciler identity removed" "$rgd_path" \
 		'del(.spec.resources[] | select(.id == "kustomizationSops").template.spec.serviceAccountName)'
 	run_mutation "KRO SOPS target namespace removed" "$rgd_path" \
