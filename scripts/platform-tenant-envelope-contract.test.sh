@@ -83,7 +83,7 @@ validate_contract() {
 		'tenantNamespace' \
 		'ghcrAuth' \
 		'ociRepository' \
-		'kustomizationSops' \
+		'select(.template.kind == "Kustomization")] | length) == 1' \
 		'includeWhen' \
 		'app.kubernetes.io/managed-by' \
 		'pod-security.kubernetes.io/enforce' \
@@ -228,7 +228,7 @@ run_mutation "contract invocation removed" \
 	'del(.jobs."validate-scaffold".steps[] | select(.run == "sh scripts/platform-tenant-envelope-contract.test.sh"))' ''
 run_mutation "SecretStore managed namespace context removed" \
 	'(.jobs.admissibility.steps[] | select(.id == "apply-admission-policies").run) |= sub("app.kubernetes.io/managed-by"; "removed-label")' ''
-run_mutation "SOPS variant validation removed" '' '/kustomizationSops/d'
+run_mutation "single-reconciler validation removed" '' '/select(\.template\.kind == "Kustomization")/d'
 run_mutation "target namespace validation removed" '' '/targetNamespace/d'
 run_mutation "credential-free artifact validation removed" '' '/ghcrAuth/d'
 run_mutation "signed publisher validation removed" '' '/actions\/publish-app/d'
