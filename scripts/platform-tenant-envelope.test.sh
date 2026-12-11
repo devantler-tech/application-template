@@ -165,15 +165,17 @@ validate_publish_workflow() {
 }
 
 # Require the renamed tenant's exact OpenBao policy and Kubernetes-auth binding.
+# Platform declares both as Crossplane resources, a Policy and an
+# AuthBackendRole, among the manifests in its OpenBao folder.
 validate_openbao_authorization() (
 	platform_root=$1
 	scaffold_root=$2
 	tenant_name=$3
-	vault_config=$platform_root/k8s/bases/infrastructure/openbao/config/job.yaml
+	openbao_root=$platform_root/k8s/providers/hetzner/apps/openbao
 	rename_script=$scaffold_root/scripts/rename-placeholders.sh
 
+	[ -d "$openbao_root" ] || fail "OpenBao authorization source is missing: $openbao_root"
 	for required_file in \
-		"$vault_config" \
 		"$rename_script" \
 		"$scaffold_root/deploy/secretstore.yaml" \
 		"$scaffold_root/deploy/externalsecret.yaml"
@@ -207,16 +209,22 @@ validate_openbao_authorization() (
 	' "$external_secret" >/dev/null ||
 		fail "renamed scaffold no longer reads the tenant-scoped OpenBao path"
 
-	policy_header="bao policy write app-$tenant_name - <<'POLICY'"
-	policy_count=$(grep -Fc -- "$policy_header" "$vault_config")
-	[ "$policy_count" -eq 1 ] ||
+	policy_name=app-$tenant_name
+	export policy_name
+	set -- "$openbao_root"/*.yaml
+	[ -f "$1" ] || fail "OpenBao authorization source has no manifests: $openbao_root"
+
+	tenant_policy='select(.kind == "Policy"
+		and ((.apiVersion // "") | test("^vault[.]vault[.]m[.]upbound[.]io/"))
+		and .spec.forProvider.name == strenv(policy_name))'
+	policy_count=$(yq eval-all "[$tenant_policy] | length" "$@") ||
+		fail "Platform OpenBao manifests could not be read"
+	[ "$policy_count" = 1 ] ||
 		fail "Platform must declare the tenant OpenBao policy exactly once"
-	policy_block=$(awk -v header="$policy_header" '
-		index($0, header) { inside = 1; found = 1; next }
-		inside && /^[[:space:]]*POLICY[[:space:]]*$/ { exit }
-		inside { sub(/^[[:space:]]*/, ""); print }
-		END { if (!found) exit 1 }
-	' "$vault_config") || fail "Platform tenant OpenBao policy is missing"
+	policy_manifest=$(yq eval-all "$tenant_policy | filename" "$@") ||
+		fail "Platform tenant OpenBao policy manifest could not be located"
+	policy_block=$(yq eval-all "$tenant_policy | .spec.forProvider.policy" "$@" |
+		sed 's/^[[:space:]]*//')
 	expected_policy_block=$(printf '%s\n' \
 		"path \"secret/data/apps/$tenant_name/*\" {" \
 		'capabilities = ["create", "update", "read"]' \
@@ -227,24 +235,35 @@ validate_openbao_authorization() (
 	[ "$policy_block" = "$expected_policy_block" ] ||
 		fail "Platform tenant OpenBao policy no longer has the exact data/metadata scope and capabilities"
 
-	role_header="bao write auth/kubernetes/role/$tenant_name \\"
-	role_count=$(grep -Fc -- "$role_header" "$vault_config")
-	[ "$role_count" -eq 1 ] ||
+	tenant_role='select(.kind == "AuthBackendRole"
+		and ((.apiVersion // "") | test("^kubernetes[.]vault[.]m[.]upbound[.]io/"))
+		and .spec.forProvider.roleName == strenv(tenant_name))'
+	role_count=$(yq eval-all "[$tenant_role] | length" "$@") ||
+		fail "Platform OpenBao manifests could not be read"
+	[ "$role_count" = 1 ] ||
 		fail "Platform must declare the tenant OpenBao Kubernetes-auth role exactly once"
-	role_block=$(awk -v header="$role_header" '
-		index($0, header) { inside = 1; found = 1 }
-		inside { sub(/^[[:space:]]*/, ""); print }
-		inside && $0 == "ttl=1h" { exit }
-		END { if (!found) exit 1 }
-	' "$vault_config") || fail "Platform tenant OpenBao Kubernetes-auth role is missing"
-	expected_role_block=$(printf '%s\n' \
-		"bao write auth/kubernetes/role/$tenant_name \\" \
-		"bound_service_account_names=$tenant_name \\" \
-		"bound_service_account_namespaces=$tenant_name \\" \
-		"policies=app-$tenant_name \\" \
-		'ttl=1h')
-	[ "$role_block" = "$expected_role_block" ] ||
-		fail "Platform tenant OpenBao role no longer binds the exact policy, ServiceAccount, and namespace"
+	role_manifest=$(yq eval-all "$tenant_role | filename" "$@") ||
+		fail "Platform tenant OpenBao role manifest could not be located"
+	policy_resource=${policy_manifest##*/}
+	role_resource=${role_manifest##*/}
+	export policy_resource role_resource
+	yq eval -e '
+		.kind == "Kustomization"
+		and ([.resources[] | select(. == strenv(policy_resource))] | length) == 1
+		and ([.resources[] | select(. == strenv(role_resource))] | length) == 1
+	' "$openbao_root/kustomization.yaml" >/dev/null ||
+		fail "Platform OpenBao inventory must include the tenant policy and role exactly once"
+	yq eval-all -e "[$tenant_role"' | select(
+		.spec.forProvider.backend == "kubernetes"
+		and (.spec.forProvider.boundServiceAccountNames | length) == 1
+		and .spec.forProvider.boundServiceAccountNames[0] == strenv(tenant_name)
+		and (.spec.forProvider.boundServiceAccountNamespaces | length) == 1
+		and .spec.forProvider.boundServiceAccountNamespaces[0] == strenv(tenant_name)
+		and (.spec.forProvider.tokenPolicies | length) == 1
+		and .spec.forProvider.tokenPolicies[0] == strenv(policy_name)
+		and .spec.forProvider.tokenTtl == 3600
+	)] | length == 1' "$@" >/dev/null ||
+		fail "Platform tenant OpenBao role no longer binds the exact policy, ServiceAccount, namespace, and token lifetime"
 )
 
 
@@ -253,7 +272,6 @@ validate_platform() {
 	platform_root=$1
 	scaffold_root=${2:-$repo_root}
 	rgd=$platform_root/k8s/bases/infrastructure/resource-graph-definitions/tenant/resource-graph-definition.yaml
-	vault_config=$platform_root/k8s/bases/infrastructure/openbao/config/job.yaml
 	manual_root=$platform_root/k8s/bases/apps/ascoachingogvaner
 	manual_namespace=$manual_root/namespace.yaml
 	manual_service_account=$manual_root/service-account.yaml
@@ -264,7 +282,6 @@ validate_platform() {
 
 	for required_file in \
 		"$rgd" \
-		"$vault_config" \
 		"$manual_namespace" \
 		"$manual_service_account" \
 		"$manual_oci_repository" \
@@ -478,9 +495,10 @@ validate_platform "$platform_root"
 mutation_dir=$(mktemp -d)
 trap 'rm -rf "$mutation_dir"' EXIT
 baseline=$mutation_dir/baseline
+openbao_manifests=k8s/providers/hetzner/apps/openbao
 mkdir -p \
 	"$baseline/k8s/bases/infrastructure/resource-graph-definitions" \
-	"$baseline/k8s/bases/infrastructure/openbao/config" \
+	"$baseline/${openbao_manifests%/*}" \
 	"$baseline/k8s/bases/apps"
 cp -R \
 	"$platform_root/k8s/bases/infrastructure/resource-graph-definitions/tenant" \
@@ -488,9 +506,9 @@ cp -R \
 cp -R \
 	"$platform_root/k8s/bases/apps/ascoachingogvaner" \
 	"$baseline/k8s/bases/apps/ascoachingogvaner"
-cp \
-	"$platform_root/k8s/bases/infrastructure/openbao/config/job.yaml" \
-	"$baseline/k8s/bases/infrastructure/openbao/config/job.yaml"
+cp -R \
+	"$platform_root/$openbao_manifests" \
+	"$baseline/$openbao_manifests"
 
 # Counted, not hand-written — so that adding a mutation cannot leave the PASS
 # line overstating or understating coverage.
@@ -534,15 +552,16 @@ run_publish_mutation() {
 	fi
 }
 
-# Reject a changed OpenBao authorization stanza in a disposable Platform copy.
+# Reject a changed OpenBao authorization manifest in a disposable Platform copy.
 run_vault_mutation() {
 	mutations_run=$((mutations_run + 1))
 	description=$1
-	mutation=$2
+	relative_file=$2
+	mutation=$3
 	mutant=$mutation_dir/vault-mutant
 	rm -rf "$mutant"
 	cp -R "$baseline" "$mutant"
-	vault_mutant=$mutant/k8s/bases/infrastructure/openbao/config/job.yaml
+	vault_mutant=$mutant/$relative_file
 	sed "$mutation" "$vault_mutant" > "$mutation_dir/vault-mutant.yaml"
 	mv "$mutation_dir/vault-mutant.yaml" "$vault_mutant"
 	if (validate_platform "$mutant") >/dev/null 2>&1; then
@@ -550,24 +569,15 @@ run_vault_mutation() {
 	fi
 }
 
-# Reject duplicate OpenBao authorization stanzas copied between exact delimiters.
+# Reject an OpenBao authorization manifest declared a second time in another file.
 run_vault_duplicate() {
 	mutations_run=$((mutations_run + 1))
 	description=$1
-	header=$2
-	terminator=$3
+	relative_file=$2
 	mutant=$mutation_dir/vault-duplicate
 	rm -rf "$mutant"
 	cp -R "$baseline" "$mutant"
-	vault_mutant=$mutant/k8s/bases/infrastructure/openbao/config/job.yaml
-	awk -v header="$header" -v terminator="$terminator" '
-		index($0, header) { capture = 1 }
-		{ print }
-		capture { duplicate = duplicate $0 ORS }
-		capture && index($0, terminator) { capture = 0 }
-		END { printf "%s", duplicate }
-	' "$vault_mutant" > "$mutation_dir/vault-duplicate.yaml"
-	mv "$mutation_dir/vault-duplicate.yaml" "$vault_mutant"
+	cp "$mutant/$relative_file" "$mutant/${relative_file%.yaml}-duplicate.yaml"
 	if (validate_platform "$mutant") >/dev/null 2>&1; then
 		fail "duplicate OpenBao authorization mutation passed: $description"
 	fi
@@ -579,8 +589,8 @@ run_vault_prefixed_role_control() {
 	mutant=$mutation_dir/vault-prefixed-role
 	rm -rf "$mutant"
 	cp -R "$baseline" "$mutant"
-	vault_mutant=$mutant/k8s/bases/infrastructure/openbao/config/job.yaml
-	sed 's|auth/kubernetes/role/wedding-app|auth/kubernetes/role/ascoachingogvaner-legacy|' \
+	vault_mutant=$mutant/$openbao_manifests/auth-backend-role-wedding-app.yaml
+	sed 's/roleName: wedding-app$/roleName: ascoachingogvaner-legacy/' \
 		"$vault_mutant" > "$mutation_dir/vault-prefixed-role.yaml"
 	if cmp -s "$vault_mutant" "$mutation_dir/vault-prefixed-role.yaml"; then
 		fail "OpenBao prefixed-role control did not mutate the baseline: $description"
@@ -789,26 +799,34 @@ run_mutation "application reconciliation defaults off" "$rgd_path" \
 	'.spec.schema.types.TenantSource.reconcileApplication = "boolean | default=false"'
 run_mutation "application reconciliation deletion guard removed" "$rgd_path" \
 	'.spec.schema.types.TenantSource.reconcileApplication = "boolean | default=true"'
-run_vault_mutation "tenant data path widened" \
+tenant_policy_manifest=$openbao_manifests/policy-app-ascoachingogvaner.yaml
+tenant_role_manifest=$openbao_manifests/auth-backend-role-ascoachingogvaner.yaml
+run_vault_mutation "tenant data path widened" "$tenant_policy_manifest" \
 	's|secret/data/apps/ascoachingogvaner/\*|secret/data/apps/*|'
-run_vault_mutation "tenant metadata path crossed into another tenant" \
+run_vault_mutation "tenant metadata path crossed into another tenant" "$tenant_policy_manifest" \
 	's|secret/metadata/apps/ascoachingogvaner/\*|secret/metadata/apps/wedding-app/*|'
-run_vault_mutation "tenant read capability removed" \
-	'/bao policy write app-ascoachingogvaner/,/^[[:space:]]*POLICY$/s/"create", "update", "read"/"create", "update"/'
-run_vault_mutation "tenant write capabilities removed" \
-	'/bao policy write app-ascoachingogvaner/,/^[[:space:]]*POLICY$/s/"create", "update", "read"/"read"/'
-run_vault_mutation "tenant role policy changed" \
-	's/policies=app-ascoachingogvaner/policies=app-wedding-app/'
-run_vault_mutation "tenant role ServiceAccount changed" \
-	's/bound_service_account_names=ascoachingogvaner/bound_service_account_names=another-tenant/'
-run_vault_mutation "tenant role namespace changed" \
-	's/bound_service_account_namespaces=ascoachingogvaner/bound_service_account_namespaces=another-tenant/'
-run_vault_mutation "tenant Kubernetes-auth role renamed" \
-	's|auth/kubernetes/role/ascoachingogvaner|auth/kubernetes/role/another-tenant|'
-run_vault_duplicate "tenant policy declared twice" \
-	"bao policy write app-ascoachingogvaner - <<'POLICY'" 'POLICY'
-run_vault_duplicate "tenant Kubernetes-auth role declared twice" \
-	'bao write auth/kubernetes/role/ascoachingogvaner' 'ttl=1h'
+run_vault_mutation "tenant read capability removed" "$tenant_policy_manifest" \
+	's/"create", "update", "read"/"create", "update"/'
+run_vault_mutation "tenant write capabilities removed" "$tenant_policy_manifest" \
+	's/"create", "update", "read"/"read"/'
+run_vault_mutation "tenant role policy changed" "$tenant_role_manifest" \
+	's/- app-ascoachingogvaner$/- app-wedding-app/'
+run_vault_mutation "tenant role ServiceAccount changed" "$tenant_role_manifest" \
+	'/boundServiceAccountNames:/{n;s/- ascoachingogvaner$/- another-tenant/;}'
+run_vault_mutation "tenant role namespace changed" "$tenant_role_manifest" \
+	'/boundServiceAccountNamespaces:/{n;s/- ascoachingogvaner$/- another-tenant/;}'
+run_vault_mutation "tenant Kubernetes-auth role renamed" "$tenant_role_manifest" \
+	's/roleName: ascoachingogvaner$/roleName: another-tenant/'
+run_vault_mutation "tenant role moved to another auth backend" "$tenant_role_manifest" \
+	's/backend: kubernetes$/backend: approle/'
+run_vault_mutation "tenant role token lifetime changed" "$tenant_role_manifest" \
+	's/tokenTtl: 3600$/tokenTtl: 86400/'
+run_vault_duplicate "tenant policy declared twice" "$tenant_policy_manifest"
+run_vault_duplicate "tenant Kubernetes-auth role declared twice" "$tenant_role_manifest"
+run_vault_mutation "tenant policy left out of the OpenBao inventory" "$openbao_manifests/kustomization.yaml" \
+	'/^[[:space:]]*-[[:space:]]*policy-app-ascoachingogvaner\.yaml$/d'
+run_vault_mutation "tenant Kubernetes-auth role left out of the OpenBao inventory" "$openbao_manifests/kustomization.yaml" \
+	'/^[[:space:]]*-[[:space:]]*auth-backend-role-ascoachingogvaner\.yaml$/d'
 run_vault_prefixed_role_control "another tenant role starts with this tenant name"
 run_scaffold_mutation "scaffold OpenBao role changed" deploy/secretstore.yaml \
 	'.spec.provider.vault.auth.kubernetes.role = "another-tenant"'
