@@ -221,6 +221,8 @@ validate_openbao_authorization() (
 		fail "Platform OpenBao manifests could not be read"
 	[ "$policy_count" = 1 ] ||
 		fail "Platform must declare the tenant OpenBao policy exactly once"
+	policy_manifest=$(yq eval-all "$tenant_policy | filename" "$@") ||
+		fail "Platform tenant OpenBao policy manifest could not be located"
 	policy_block=$(yq eval-all "$tenant_policy | .spec.forProvider.policy" "$@" |
 		sed 's/^[[:space:]]*//')
 	expected_policy_block=$(printf '%s\n' \
@@ -240,6 +242,17 @@ validate_openbao_authorization() (
 		fail "Platform OpenBao manifests could not be read"
 	[ "$role_count" = 1 ] ||
 		fail "Platform must declare the tenant OpenBao Kubernetes-auth role exactly once"
+	role_manifest=$(yq eval-all "$tenant_role | filename" "$@") ||
+		fail "Platform tenant OpenBao role manifest could not be located"
+	policy_resource=${policy_manifest##*/}
+	role_resource=${role_manifest##*/}
+	export policy_resource role_resource
+	yq eval -e '
+		.kind == "Kustomization"
+		and ([.resources[] | select(. == strenv(policy_resource))] | length) == 1
+		and ([.resources[] | select(. == strenv(role_resource))] | length) == 1
+	' "$openbao_root/kustomization.yaml" >/dev/null ||
+		fail "Platform OpenBao inventory must include the tenant policy and role exactly once"
 	yq eval-all -e "[$tenant_role"' | select(
 		.spec.forProvider.backend == "kubernetes"
 		and (.spec.forProvider.boundServiceAccountNames | length) == 1
@@ -810,6 +823,10 @@ run_vault_mutation "tenant role token lifetime changed" "$tenant_role_manifest" 
 	's/tokenTtl: 3600$/tokenTtl: 86400/'
 run_vault_duplicate "tenant policy declared twice" "$tenant_policy_manifest"
 run_vault_duplicate "tenant Kubernetes-auth role declared twice" "$tenant_role_manifest"
+run_vault_mutation "tenant policy left out of the OpenBao inventory" "$openbao_manifests/kustomization.yaml" \
+	'/^[[:space:]]*-[[:space:]]*policy-app-ascoachingogvaner\.yaml$/d'
+run_vault_mutation "tenant Kubernetes-auth role left out of the OpenBao inventory" "$openbao_manifests/kustomization.yaml" \
+	'/^[[:space:]]*-[[:space:]]*auth-backend-role-ascoachingogvaner\.yaml$/d'
 run_vault_prefixed_role_control "another tenant role starts with this tenant name"
 run_scaffold_mutation "scaffold OpenBao role changed" deploy/secretstore.yaml \
 	'.spec.provider.vault.auth.kubernetes.role = "another-tenant"'
