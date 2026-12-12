@@ -39,7 +39,7 @@ validate_contract() {
 				and ((.with."sparse-checkout" | split("\n") | join("|")) ==
 					"k8s/bases/infrastructure/cluster-policies|" +
 					"k8s/bases/infrastructure/resource-graph-definitions/tenant|" +
-					"k8s/bases/infrastructure/openbao/config|" +
+					"k8s/providers/hetzner/apps/openbao|" +
 					"k8s/bases/apps/ascoachingogvaner|" +
 					"k8s/clusters/local/bootstrap/config-map.yaml|" +
 					"k8s/clusters/prod/bootstrap/config-map.yaml|")
@@ -69,7 +69,7 @@ validate_contract() {
 
 	for needle in \
 		'resource-graph-definitions/tenant/resource-graph-definition.yaml' \
-		'k8s/bases/infrastructure/openbao/config/job.yaml' \
+		'k8s/providers/hetzner/apps/openbao' \
 		'k8s/bases/apps/ascoachingogvaner' \
 		'deploy/secretstore.yaml' \
 		'deploy/externalsecret.yaml' \
@@ -83,7 +83,7 @@ validate_contract() {
 		'tenantNamespace' \
 		'ghcrAuth' \
 		'ociRepository' \
-		'kustomizationSops' \
+		'select(.template.kind == "Kustomization")] | length) == 1' \
 		'includeWhen' \
 		'app.kubernetes.io/managed-by' \
 		'pod-security.kubernetes.io/enforce' \
@@ -100,8 +100,8 @@ validate_contract() {
 		'OpenBao prefixed-role control did not mutate the baseline' \
 		'secret/data/apps/' \
 		'secret/metadata/apps/' \
-		'bound_service_account_names' \
-		'bound_service_account_namespaces' \
+		'boundServiceAccountNames' \
+		'boundServiceAccountNamespaces' \
 		'validate_platform' \
 		'run_mutation'
 	do
@@ -221,14 +221,14 @@ run_mutation() {
 run_mutation "Platform RGD checkout removed" \
 	'(.jobs.admissibility.steps[] | select(.with.repository == "devantler-tech/platform").with."sparse-checkout") |= sub("k8s/bases/infrastructure/resource-graph-definitions/tenant\\n"; "")' ''
 run_mutation "Platform OpenBao authorization checkout removed" \
-	'(.jobs.admissibility.steps[] | select(.with.repository == "devantler-tech/platform").with."sparse-checkout") |= sub("k8s/bases/infrastructure/openbao/config\\n"; "")' ''
+	'(.jobs.admissibility.steps[] | select(.with.repository == "devantler-tech/platform").with."sparse-checkout") |= sub("k8s/providers/hetzner/apps/openbao\\n"; "")' ''
 run_mutation "live envelope invocation removed" \
 	'del(.jobs.admissibility.steps[] | select(.run == "sh scripts/platform-tenant-envelope.test.sh"))' ''
 run_mutation "contract invocation removed" \
 	'del(.jobs."validate-scaffold".steps[] | select(.run == "sh scripts/platform-tenant-envelope-contract.test.sh"))' ''
 run_mutation "SecretStore managed namespace context removed" \
 	'(.jobs.admissibility.steps[] | select(.id == "apply-admission-policies").run) |= sub("app.kubernetes.io/managed-by"; "removed-label")' ''
-run_mutation "SOPS variant validation removed" '' '/kustomizationSops/d'
+run_mutation "single-reconciler validation removed" '' '/select(\.template\.kind == "Kustomization")/d'
 run_mutation "target namespace validation removed" '' '/targetNamespace/d'
 run_mutation "credential-free artifact validation removed" '' '/ghcrAuth/d'
 run_mutation "signed publisher validation removed" '' '/actions\/publish-app/d'
