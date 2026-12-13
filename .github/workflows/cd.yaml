@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - name: 📦 Publish signed application
         id: publish
-        uses: devantler-tech/.github/actions/publish-app@8a1a1f7d390a6515c222371d33c68a846d54e8d4 # v26.0.0
+        uses: devantler-tech/.github/actions/publish-app@cd8e7102307d071ca4c42852aecb21148b575e9f # v26.10.1
         # A tenant with a Dockerfile builds its image and pins it into its Deployment. A
         # tenant without one, such as a set of Crossplane managed resources, publishes
         # deploy/ alone.
