@@ -24,7 +24,7 @@ jobs:
       id-token: write
     steps:
       - name: 🔒 Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📥 Checkout
@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - name: 📦 Publish signed application
         id: publish
-        uses: devantler-tech/.github/actions/publish-app@8a1a1f7d390a6515c222371d33c68a846d54e8d4 # v26.0.0
+        uses: devantler-tech/.github/actions/publish-app@cd8e7102307d071ca4c42852aecb21148b575e9f # v26.10.1
         # A tenant with a Dockerfile builds its image and pins it into its Deployment. A
         # tenant without one, such as a set of Crossplane managed resources, publishes
         # deploy/ alone.
