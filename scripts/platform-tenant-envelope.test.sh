@@ -269,7 +269,7 @@ validate_platform() {
 	platform_root=$1
 	scaffold_root=${2:-$repo_root}
 	rgd=$platform_root/k8s/bases/infrastructure/resource-graph-definitions/tenant/resource-graph-definition.yaml
-	manual_root=$platform_root/k8s/bases/apps/ascoachingogvaner
+	manual_root=$platform_root/k8s/bases/apps/tenants/ascoachingogvaner
 	manual_namespace=$manual_root/namespace.yaml
 	manual_service_account=$manual_root/service-account.yaml
 	manual_oci_repository=$manual_root/oci-repository.yaml
@@ -467,13 +467,13 @@ openbao_manifests=k8s/providers/hetzner/apps/openbao
 mkdir -p \
 	"$baseline/k8s/bases/infrastructure/resource-graph-definitions" \
 	"$baseline/${openbao_manifests%/*}" \
-	"$baseline/k8s/bases/apps"
+	"$baseline/k8s/bases/apps/tenants"
 cp -R \
 	"$platform_root/k8s/bases/infrastructure/resource-graph-definitions/tenant" \
 	"$baseline/k8s/bases/infrastructure/resource-graph-definitions/tenant"
 cp -R \
-	"$platform_root/k8s/bases/apps/ascoachingogvaner" \
-	"$baseline/k8s/bases/apps/ascoachingogvaner"
+	"$platform_root/k8s/bases/apps/tenants/ascoachingogvaner" \
+	"$baseline/k8s/bases/apps/tenants/ascoachingogvaner"
 cp -R \
 	"$platform_root/$openbao_manifests" \
 	"$baseline/$openbao_manifests"
@@ -599,8 +599,8 @@ run_manual_subject_control() {
 	cp -R "$baseline" "$control"
 	SUBJECT_CONTROL=$control_subject yq eval \
 		'.spec.verify.matchOIDCIdentity[0].subject = strenv(SUBJECT_CONTROL)' \
-		"$control/k8s/bases/apps/ascoachingogvaner/oci-repository.yaml" > "$mutation_dir/subject-control.yaml"
-	mv "$mutation_dir/subject-control.yaml" "$control/k8s/bases/apps/ascoachingogvaner/oci-repository.yaml"
+		"$control/k8s/bases/apps/tenants/ascoachingogvaner/oci-repository.yaml" > "$mutation_dir/subject-control.yaml"
+	mv "$mutation_dir/subject-control.yaml" "$control/k8s/bases/apps/tenants/ascoachingogvaner/oci-repository.yaml"
 	result=reject
 	if (validate_platform "$control") >/dev/null 2>&1; then
 		result=accept
@@ -658,7 +658,7 @@ run_manual_subject_control 'retired shared publisher alone' \
 # well-formed rule still fails if it does not accept the starter's identity.
 producer_controls_run=0
 rgd_path=k8s/bases/infrastructure/resource-graph-definitions/tenant/resource-graph-definition.yaml
-manual_path=k8s/bases/apps/ascoachingogvaner
+manual_path=k8s/bases/apps/tenants/ascoachingogvaner
 run_producer_control() {
 	description=$1
 	control_subject=$2
