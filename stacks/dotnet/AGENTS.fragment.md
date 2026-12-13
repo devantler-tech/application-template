@@ -1,3 +1,5 @@
+# Stack
+
 - .NET 11, ASP.NET Core minimal API (`src/Example`)
 - [OpenFeature](https://openfeature.dev/) feature flags (`src/Example/FeatureFlags.cs`), in-memory
   until you choose a provider; new features land behind a flag, default-off
