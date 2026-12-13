@@ -40,7 +40,7 @@ validate_contract() {
 					"k8s/bases/infrastructure/cluster-policies|" +
 					"k8s/bases/infrastructure/resource-graph-definitions/tenant|" +
 					"k8s/providers/hetzner/apps/openbao|" +
-					"k8s/bases/apps/ascoachingogvaner|" +
+					"k8s/bases/apps/tenants/ascoachingogvaner|" +
 					"k8s/clusters/local/bootstrap/config-map.yaml|" +
 					"k8s/clusters/prod/bootstrap/config-map.yaml|")
 			)
@@ -70,7 +70,7 @@ validate_contract() {
 	for needle in \
 		'resource-graph-definitions/tenant/resource-graph-definition.yaml' \
 		'k8s/providers/hetzner/apps/openbao' \
-		'k8s/bases/apps/ascoachingogvaner' \
+		'k8s/bases/apps/tenants/ascoachingogvaner' \
 		'deploy/secretstore.yaml' \
 		'deploy/externalsecret.yaml' \
 		'namespace.yaml' \
