@@ -1,3 +1,5 @@
+# Stack
+
 - Go, standard library `net/http` server (`main.go`, `internal/server`)
 - [OpenFeature](https://openfeature.dev/) feature flags (`internal/featureflag`), in-memory until
   you choose a provider; new features land behind a flag, default-off

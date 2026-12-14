@@ -96,7 +96,7 @@ the template excludes, add the line `!<entry>` to your list.
 | `.coderabbit.yaml` | Shared CodeRabbit settings, layered over the organization's with `inheritance: true` |
 | `renovate.json` (*tenant*) | Renovate for `deploy/` image tags and Helm charts only, extending the organization preset; Dependabot keeps everything else |
 | `.github/workflows/template-sync.yaml` | Opens the weekly template-sync PR |
-| `CLAUDE.md` | `@AGENTS.md` shim |
+| `CLAUDE.md` | Project instructions heading with one relative `@AGENTS.md` import |
 | `docs/REFERENCE.md` | This reference |
 | `zizmor.yml` | GitHub Actions pinning policy enforced by the security scan |
 

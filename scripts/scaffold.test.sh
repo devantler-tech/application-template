@@ -49,6 +49,9 @@ markers_in() {
 	grep -nE '(#|<!--) (stack|tenancy|template|lint|image|manifests):(begin|end)| # (tenancy|template|lint|image|manifests)$' "$1" || true
 }
 
+printf '# Project instructions\n\n@AGENTS.md\n' | cmp -s - "$repo_root/CLAUDE.md" ||
+	fail "CLAUDE.md must import only AGENTS.md below the project instructions heading"
+
 # The marker check must see the markers the unscaffolded template carries.
 for file in .github/workflows/ci.yaml .github/dependabot.yml AGENTS.md; do
 	[ -n "$(markers_in "$repo_root/$file")" ] || fail "negative control: no scaffold markers found in the template's $file"
@@ -62,6 +65,11 @@ done
 
 check_common() {
 	dir=$1
+	cmp -s "$repo_root/CLAUDE.md" "$dir/CLAUDE.md" ||
+		fail "$label: CLAUDE.md did not keep its canonical AGENTS.md import"
+	if grep -qx '# Stack' "$dir/AGENTS.md"; then
+		fail "$label: AGENTS.md contains the standalone fragment heading"
+	fi
 	for file in .github/workflows/ci.yaml .github/dependabot.yml AGENTS.md; do
 		left=$(markers_in "$dir/$file")
 		[ -z "$left" ] || fail "$label: scaffold markers left in $file: $left"

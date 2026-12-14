@@ -1,3 +1,5 @@
+# Stack
+
 - TypeScript, SvelteKit 3 and Svelte 5 with `adapter-node` (`src/routes`)
 - [OpenFeature](https://openfeature.dev/) feature flags (`src/lib/server/flags.ts`), in-memory until
   you choose a provider; new features land behind a flag, default-off

@@ -203,7 +203,9 @@ else
 	# The stack's CI job is everything after `jobs:` in its ci-job.yaml.
 	awk 'found { print } /^jobs:$/ { found = 1 }' "$source_dir/.github/workflows/ci-job.yaml" >"$work/job.yaml"
 	replace stack "$ci" "$work/job.yaml"
-	replace stack AGENTS.md "$source_dir/AGENTS.fragment.md"
+	# Insert the fragment body under the existing Stack heading.
+	tail -n +3 "$source_dir/AGENTS.fragment.md" >"$work/agents-stack.md"
+	replace stack AGENTS.md "$work/agents-stack.md"
 	# The stack's Dependabot entries are everything after `updates:` in its fragment.
 	{
 		echo
