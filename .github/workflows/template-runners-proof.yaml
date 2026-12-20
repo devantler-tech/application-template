@@ -1,0 +1,201 @@
+name: Qualify template stack and release queue runners
+on:
+  push:
+    branches:
+      - codex/prove-template-stack-queue-runners-388
+permissions: {}
+jobs:
+  release-queue-proof:
+    name: Release queue proof (${{ matrix.slot }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 3
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [first, second, third]
+    concurrency:
+      group: release-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Hold the publication slot while the other jobs queue
+        env:
+          SLOT: ${{ matrix.slot }}
+        run: |
+          sleep 15
+          printf '%s\n' "$SLOT" >"${RUNNER_TEMP}/queue-proof.txt"
+        shell: bash
+      - name: Publish the disposable queue receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-queue-proof-${{ matrix.slot }}
+          path: ${{ runner.temp }}/queue-proof.txt
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true # replace only this slot's disposable receipt on rerun
+  release-queue-receipts:
+    name: Release queue receipts
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 3
+    needs: [release-queue-proof]
+    permissions:
+      actions: read # native workflow-run metadata only
+    if: ${{ always() }}
+    steps:
+      - name: Require all three native publication slots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=all&per_page=100" |
+            jq -e --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+              '[.[] | .jobs[] | select(.name | startswith("Release queue proof (")) | select(.run_attempt <= $attempt)] |
+              group_by(.name) | map(max_by([.run_attempt, .id])) as $jobs |
+              ($jobs | length) == 3 and
+              ([$jobs[].name] | sort) == ["Release queue proof (first)", "Release queue proof (second)", "Release queue proof (third)"] and
+              all($jobs[]; .status == "completed" and .conclusion == "success")'
+          gh api --paginate --slurp \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" |
+            jq -e '[.[] | .artifacts[] | select(.name | startswith("release-queue-proof-"))] as $artifacts |
+              ([$artifacts[].name] | sort) == ["release-queue-proof-first", "release-queue-proof-second", "release-queue-proof-third"] and
+              all($artifacts[]; .expired == false and .size_in_bytes > 0)'
+        shell: bash
+  stack:
+    name: Stack (${{ matrix.stack }})
+    # The template repository, matched by its ID so the guard survives renames.
+    if: github.repository_id == '1253884448'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # checkout only
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [go, dotnet, svelte, none, manifests]
+    steps:
+      - name: "\U0001F512 Harden runner"
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: "\U0001F4E5 Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: cf88559a8b92f1c39fd23968359818018843f083
+      - name: "\U0001F9E9 Scaffold"
+        env:
+          STACK: ${{ matrix.stack }}
+        run: |
+          set -eu
+          APP="${RUNNER_TEMP}/demo-app"
+          echo "APP=${APP}" >>"${GITHUB_ENV}"
+          mkdir -p "${APP}"
+          git archive HEAD | tar -x -C "${APP}"
+          sh "${APP}/scripts/scaffold.sh" "${STACK}" --tenancy demo-app
+          # A repository, as the application would be: MegaLinter reads .gitignore through git.
+          git -C "${APP}" init -q
+          git -C "${APP}" add -A
+      # The shared lint job every non-Go application runs, on the fresh scaffold. The
+      # runner temp directory is mounted at /github/runner_temp in the linter container.
+      # Every stack, Go included: a Go scaffold drops the lint job but keeps cd.yaml's queue.
+      - name: Validate scaffold concurrency queues
+        working-directory: ${{ env.APP }}
+        run: bash scripts/validate-workflow-queues.sh
+      - name: "\U0001F9F9 Lint the scaffold"
+        if: matrix.stack != 'go'
+        uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: /github/runner_temp/demo-app
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          # The preceding gate validates the field missing from released actionlint.
+          ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
+      - name: ⚙️ Set up Go
+        if: matrix.stack == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ env.APP }}/go.mod
+          cache: false
+      - name: "\U0001F9EA Test Go"
+        if: matrix.stack == 'go'
+        working-directory: ${{ env.APP }}
+        run: go test -race ./...
+      - name: "\U0001F9F9 Lint Go"
+        if: matrix.stack == 'go'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          # The version the shared Go validator runs in every Go application.
+          version: v2.14.0
+          working-directory: ${{ env.APP }}
+          verify: false
+      - name: "\U0001F9EA Build and test .NET"
+        if: matrix.stack == 'dotnet'
+        uses: devantler-tech/.github/actions/run-dotnet-tests@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+        with:
+          working-directory: ${{ env.APP }}
+          github-token: ""
+      - name: ⚙️ Set up Node
+        if: matrix.stack == 'svelte'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ${{ env.APP }}/.node-version
+      - name: "\U0001F9EA Lint, check, test and build SvelteKit"
+        if: matrix.stack == 'svelte'
+        working-directory: ${{ env.APP }}
+        run: |
+          set -eu
+          npm ci
+          npm run lint
+          npm run check
+          npm test
+          npm run build
+      - name: "\U0001F9F1 Render manifests"
+        working-directory: ${{ env.APP }}
+        run: kubectl kustomize deploy/ >/dev/null
+      - name: "\U0001F433 Build image"
+        # A manifests-only tenant has no image to build or serve.
+        if: matrix.stack != 'manifests'
+        working-directory: ${{ env.APP }}
+        run: docker build --tag demo-app .
+      # The settings deploy/deployment.yaml enforces: non-root user 1000, a
+      # read-only root filesystem with a writable /tmp, and no capabilities.
+      - name: "\U0001F6A6 Serve GET /"
+        if: matrix.stack != 'manifests'
+        run: |
+          set -eu
+          docker run --detach --name demo-app --read-only --tmpfs /tmp \
+            --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
+            --env PORT=3000 --publish 3000:3000 demo-app
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:3000/ >"${RUNNER_TEMP}/page.html"; then
+              grep -q 'Replace this placeholder' "${RUNNER_TEMP}/page.html"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs demo-app
+          echo "::error::the image did not serve GET / on port 3000 within 30 seconds"
+          exit 1
+  validate-stacks:
+    name: Validate Stacks
+    needs: [stack]
+    if: ${{ always() && github.repository_id == '1253884448' }}
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      actions: read # native workflow-run metadata only
+    steps:
+      - name: "\U0001F4CA Require every stack to pass"
+        id: checks
+        uses: devantler-tech/.github/actions/aggregate-job-checks@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+        with:
+          check-workflow-startup: "true"
+          job-results: ${{ join(needs.*.result, ' ') }}
+      - name: Reject incomplete stack jobs
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: exit 1
+        shell: bash
+      - name: Require workflow startup evidence
+        if: ${{ steps.checks.outputs.startup-clear != 'true' }}
+        run: exit 1
+        shell: bash
