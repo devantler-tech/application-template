@@ -1,9 +1,9 @@
 version: 2
 updates:
   # template:begin
-  # scripts/scaffold.sh appends the chosen stack's ecosystem, deletes the docker entry
-  # without --tenancy or for a manifests-only tenant, and deletes every line and block
-  # marked `template`: those only keep this template's own stack sources current.
+  # scripts/scaffold.sh keeps the chosen stack's ecosystem at the application root.
+  # It removes the Docker entry without --tenancy or for a manifests-only tenant, and
+  # deletes every line and block marked `template`.
   # template:end
   # This file is yours and listed in `.templatesyncignore`: add the ecosystems your
   # application needs here.
@@ -60,7 +60,7 @@ updates:
   # image:end
   # tenancy:end
 
-  # template:begin
+  # dependabot-go:begin
   - package-ecosystem: gomod
     directory: /stacks/go
     schedule:
@@ -71,7 +71,9 @@ updates:
       include: "scope"
     cooldown:
       default-days: 7
+  # dependabot-go:end
 
+  # dependabot-dotnet:begin
   - package-ecosystem: nuget
     directory: /stacks/dotnet
     schedule:
@@ -82,7 +84,9 @@ updates:
       include: "scope"
     cooldown:
       default-days: 7
+  # dependabot-dotnet:end
 
+  # dependabot-svelte:begin
   - package-ecosystem: npm
     directory: /stacks/svelte
     schedule:
@@ -102,4 +106,4 @@ updates:
         update-types: [version-update:semver-major]
     cooldown:
       default-days: 7
-  # template:end
+  # dependabot-svelte:end

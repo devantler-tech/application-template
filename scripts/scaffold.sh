@@ -190,7 +190,7 @@ else
 	# not copied, and build output from a local build is skipped.
 	(cd "$source_dir" && find . -type f) | while IFS= read -r file; do
 		case $file in
-		./AGENTS.fragment.md | ./dependabot.fragment.yml | ./.gitignore | \
+		./AGENTS.fragment.md | ./.gitignore | \
 			./.github/workflows/ci-job.yaml | */bin/* | */obj/* | */TestResults/* | \
 			*/node_modules/* | */.svelte-kit/* | ./build/*)
 			continue
@@ -206,11 +206,6 @@ else
 	# Insert the fragment body under the existing Stack heading.
 	tail -n +3 "$source_dir/AGENTS.fragment.md" >"$work/agents-stack.md"
 	replace stack AGENTS.md "$work/agents-stack.md"
-	# The stack's Dependabot entries are everything after `updates:` in its fragment.
-	{
-		echo
-		awk 'found { print } /^updates:$/ { found = 1 }' "$source_dir/dependabot.fragment.yml"
-	} >>"$dependabot"
 	if [ -f "$source_dir/.gitignore" ]; then
 		{
 			echo
@@ -302,6 +297,15 @@ EOF
 fi
 
 # --- 3. The template's own machinery -------------------------------------------
+# Reuse the chosen stack's Dependabot policy with its dependencies at the root.
+for policy_stack in go dotnet svelte; do
+	if [ "$stack" = "$policy_stack" ]; then
+		keep "dependabot-$policy_stack" "$dependabot"
+		substitute "s|^    directory: /stacks/$policy_stack\$|    directory: /|" "$dependabot"
+	else
+		drop "dependabot-$policy_stack" "$dependabot"
+	fi
+done
 # Only this template uses these. .templatesyncignore lists each of them, so
 # template-sync never brings them back.
 drop template "$ci"
