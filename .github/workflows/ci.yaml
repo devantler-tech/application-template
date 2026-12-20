@@ -106,7 +106,7 @@ jobs:
   # template:begin
   release-queue-proof:
     name: Release queue proof (${{ matrix.slot }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 3
     permissions: {}
     strategy:
@@ -135,7 +135,7 @@ jobs:
           overwrite: true # replace only this slot's disposable receipt on rerun
   release-queue-receipts:
     name: Release queue receipts
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 3
     needs: [release-queue-proof]
     permissions:

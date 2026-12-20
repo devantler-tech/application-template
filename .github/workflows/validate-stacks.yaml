@@ -20,7 +20,7 @@ jobs:
     name: Stack (${{ matrix.stack }})
     # The template repository, matched by its ID so the guard survives renames.
     if: github.repository_id == '1253884448'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read # checkout only
@@ -141,7 +141,7 @@ jobs:
     name: Validate Stacks
     needs: [stack]
     if: ${{ always() && github.repository_id == '1253884448' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       actions: read # native workflow-run metadata only
     steps:
