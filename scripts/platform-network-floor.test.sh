@@ -84,6 +84,22 @@ validate_network_floor() {
 	[ -f "$deployment" ] || fail "rendered tenant Deployment is missing: $deployment"
 	[ -f "$http_route" ] || fail "rendered tenant HTTPRoute is missing: $http_route"
 
+	# Every generated network-floor rule has the same namespace and lifecycle requirements.
+	namespace_generation_checks='
+			(has("preconditions") | not),
+			(.match | keys | length) == 1,
+			(.match.any | length) == 1,
+			(.match.any[0].resources | keys | length) == 1,
+			(.match.any[0].resources.kinds | [(length == 1), contains(["Namespace"])] | all),
+			(.exclude | keys | length) == 1,
+			(.exclude.any | length) == 1,
+			(.exclude.any[0].resources | keys | length) == 1,
+			(.exclude.any[0].resources.names | [(length == 3), contains(["kube-node-lease"]), contains(["kube-public"]), contains(["kube-system"])] | all),
+			.generate.generateExisting == true,
+			.generate.namespace == "{{request.object.metadata.name}}",
+			.generate.synchronize == true,
+	'
+
 	# Cilium's CRD requires at least one policy direction to be present, so the
 	# generated default-deny carries one empty ingress/egress rule block and relies on
 	# enableDefaultDeny to activate isolation. Empty blocks select no traffic, so the
@@ -111,22 +127,10 @@ validate_network_floor() {
 	'
 	# shellcheck disable=SC2016
 	assert_yq "Platform generated Cilium default-deny gained a traffic matcher or lost its fail-closed shape" "$platform_policy" '
-		.spec.rules[] | select(.name == "generate-default-deny") | [
-			(has("preconditions") | not),
-			(.match | keys | length) == 1,
-			(.match.any | length) == 1,
-			(.match.any[0].resources | keys | length) == 1,
-			(.match.any[0].resources.kinds | [(length == 1), contains(["Namespace"])] | all),
-			(.exclude | keys | length) == 1,
-			(.exclude.any | length) == 1,
-			(.exclude.any[0].resources | keys | length) == 1,
-			(.exclude.any[0].resources.names | [(length == 3), contains(["kube-node-lease"]), contains(["kube-public"]), contains(["kube-system"])] | all),
-			.generate.generateExisting == true,
+		.spec.rules[] | select(.name == "generate-default-deny") | ['"$namespace_generation_checks"'
 			.generate.apiVersion == "cilium.io/v2",
 			.generate.kind == "CiliumNetworkPolicy",
 			.generate.name == "default-deny",
-			.generate.namespace == "{{request.object.metadata.name}}",
-			.generate.synchronize == true,
 			(.generate.data.spec | keys | length) == 4,
 			(.generate.data.spec.endpointSelector | keys | length) == 0,
 			.generate.data.spec.enableDefaultDeny.ingress == true,
@@ -147,22 +151,10 @@ validate_network_floor() {
 	'
 	# shellcheck disable=SC2016
 	assert_yq "Platform generated DNS allowance no longer covers kube-dns over TCP and UDP" "$platform_policy" '
-		.spec.rules[] | select(.name == "generate-allow-dns") | [
-			(has("preconditions") | not),
-			(.match | keys | length) == 1,
-			(.match.any | length) == 1,
-			(.match.any[0].resources | keys | length) == 1,
-			(.match.any[0].resources.kinds | [(length == 1), contains(["Namespace"])] | all),
-			(.exclude | keys | length) == 1,
-			(.exclude.any | length) == 1,
-			(.exclude.any[0].resources | keys | length) == 1,
-			(.exclude.any[0].resources.names | [(length == 3), contains(["kube-node-lease"]), contains(["kube-public"]), contains(["kube-system"])] | all),
-			.generate.generateExisting == true,
+		.spec.rules[] | select(.name == "generate-allow-dns") | ['"$namespace_generation_checks"'
 			.generate.apiVersion == "cilium.io/v2",
 			.generate.kind == "CiliumNetworkPolicy",
 			.generate.name == "allow-dns",
-			.generate.namespace == "{{request.object.metadata.name}}",
-			.generate.synchronize == true,
 			(.generate.data.spec | keys | length) == 2,
 			(.generate.data.spec.endpointSelector | keys | length) == 0,
 			(.generate.data.spec | has("ingressDeny") | not),
@@ -181,22 +173,10 @@ validate_network_floor() {
 	'
 	# shellcheck disable=SC2016
 	assert_yq "Platform generated CloudNativePG operator allowance no longer covers the instance ports" "$platform_policy" '
-		.spec.rules[] | select(.name == "generate-allow-cnpg-operator") | [
-			(has("preconditions") | not),
-			(.match | keys | length) == 1,
-			(.match.any | length) == 1,
-			(.match.any[0].resources | keys | length) == 1,
-			(.match.any[0].resources.kinds | [(length == 1), contains(["Namespace"])] | all),
-			(.exclude | keys | length) == 1,
-			(.exclude.any | length) == 1,
-			(.exclude.any[0].resources | keys | length) == 1,
-			(.exclude.any[0].resources.names | [(length == 3), contains(["kube-node-lease"]), contains(["kube-public"]), contains(["kube-system"])] | all),
-			.generate.generateExisting == true,
+		.spec.rules[] | select(.name == "generate-allow-cnpg-operator") | ['"$namespace_generation_checks"'
 			.generate.apiVersion == "cilium.io/v2",
 			.generate.kind == "CiliumNetworkPolicy",
 			.generate.name == "allow-cnpg-operator",
-			.generate.namespace == "{{request.object.metadata.name}}",
-			.generate.synchronize == true,
 			(.generate.data.spec | keys | length) == 2,
 			(.generate.data.spec | has("ingressDeny") | not),
 			(.generate.data.spec | has("egressDeny") | not),
@@ -219,22 +199,10 @@ validate_network_floor() {
 	'
 	# shellcheck disable=SC2016
 	assert_yq "Platform generated network floor no longer has the compatible default-deny, DNS, and standard-policy shape" "$platform_policy" '
-		.spec.rules[] | select(.name == "generate-default-deny-networkpolicy") | [
-			(has("preconditions") | not),
-			(.match | keys | length) == 1,
-			(.match.any | length) == 1,
-			(.match.any[0].resources | keys | length) == 1,
-			(.match.any[0].resources.kinds | [(length == 1), contains(["Namespace"])] | all),
-			(.exclude | keys | length) == 1,
-			(.exclude.any | length) == 1,
-			(.exclude.any[0].resources | keys | length) == 1,
-			(.exclude.any[0].resources.names | [(length == 3), contains(["kube-node-lease"]), contains(["kube-public"]), contains(["kube-system"])] | all),
-			.generate.generateExisting == true,
+		.spec.rules[] | select(.name == "generate-default-deny-networkpolicy") | ['"$namespace_generation_checks"'
 			.generate.apiVersion == "networking.k8s.io/v1",
 			.generate.kind == "NetworkPolicy",
 			.generate.name == "default-deny",
-			.generate.namespace == "{{request.object.metadata.name}}",
-			.generate.synchronize == true,
 			(.generate.data.spec.podSelector | keys | length) == 0,
 			(.generate.data.spec.policyTypes | [(length == 2), contains(["Ingress"]), contains(["Egress"])] | all),
 			(.generate.data.spec | has("ingress") | not),
