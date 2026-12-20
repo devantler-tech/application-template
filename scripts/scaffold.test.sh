@@ -30,7 +30,7 @@ copy_template() {
 template_only='stacks .github/workflows/validate-scaffold.yaml .github/workflows/validate-stacks.yaml
 scripts/scaffold.sh scripts/scaffold.test.sh scripts/rename-placeholders.sh
 scripts/rename-placeholders.test.sh scripts/agent-instructions.test.sh
-scripts/workflow-caller-contract.test.sh scripts/tenant-ci-contract.test.sh
+scripts/workflow-caller-contract.test.sh scripts/tenant-ci-contract.test.sh scripts/scaffold-contract-helpers.sh
 scripts/pod-security-admission.test.sh scripts/pod-security-admission-contract.test.sh
 scripts/tenant-rbac.test.sh scripts/tenant-rbac-contract.test.sh
 scripts/platform-tenant-envelope.test.sh scripts/platform-tenant-envelope-contract.test.sh

@@ -111,6 +111,7 @@ never re-synced, so a tenant still carrying these from an older sync can delete 
 | `.github/workflows/validate-scaffold.yaml` | Renders `deploy/`, schema-validates every resource, applies the live Platform/shared Kyverno policies, and exercises a pinned Kubernetes API. The live checks prove the template signs its own releases in the frame Platform verifies; Platform pulls the public tenant artifact without a credential through a cosign-verifying OCI source; and Flux consumes that source while impersonating and targeting the managed `restricted` namespace for both KRO and manual registrations. They then prove the Deployment passes Pod Security `restricted`, the tenant identity can reconcile every rendered kind, and cluster-scoped or interactive privileges remain denied. It gates template PRs, re-validates `main` after every merge, and rechecks upstream drift every day at 06:17 UTC (or on manual dispatch), keeping one tracking issue open while that scheduled check fails on `main`; structural mutation tests keep every layer fail-closed. The workflow no-ops in tenants and is scaffold-time only |
 | `scripts/rename-placeholders.sh` (+ its test) | One-shot rename of the placeholder app to your tenant name |
 | `scripts/agent-instructions.test.sh` | Fails closed if the one-time agent scaffold loses its ownership, dependency-bot, external-code, exact-head review, pinned-merge, or user-path evaluation boundaries, or regains a retired rule |
+| `scripts/scaffold-contract-helpers.sh` | Shares setup and assertions across scaffold contract tests |
 | `scripts/workflow-caller-contract.test.sh` | Validates the template-only own-release publisher, release, template-sync, ownership, and scaffold invariants |
 | `scripts/tenant-ci-contract.test.sh` | Keeps default tenant PR CI least-privilege and fail-closed over both the image build and rendered manifests |
 | `scripts/pod-security-admission*.test.sh` | Proves the rendered Deployment is accepted at Pod Security `restricted` while unsafe mutations are denied, and pins that live gate against structural bypasses |
@@ -149,6 +150,7 @@ scripts/scaffold.test.sh
 scripts/rename-placeholders.sh
 scripts/rename-placeholders.test.sh
 scripts/agent-instructions.test.sh
+scripts/scaffold-contract-helpers.sh
 scripts/workflow-caller-contract.test.sh
 scripts/tenant-ci-contract.test.sh
 scripts/pod-security-admission.test.sh
