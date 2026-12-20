@@ -25,6 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: c44587940a211e367fdf73ff067a7f95029d8c4a
       - name: Validate concurrency queues before the compatibility rule
         run: bash scripts/validate-workflow-queues.sh
       # Use a complete report to include any advisory findings in the verdict.

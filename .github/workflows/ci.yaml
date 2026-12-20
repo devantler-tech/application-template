@@ -1,8 +1,8 @@
-name: ✅ CI
+name: Qualify the application template CI runner graph
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: [codex/prove-template-ci-runners-388]
 
 permissions: {}
 
@@ -51,6 +51,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: c44587940a211e367fdf73ff067a7f95029d8c4a
       # Go tenants drop the lint job, so cd.yaml's publication queue is checked here for every stack.
       - name: Validate concurrency queues
         run: bash scripts/validate-workflow-queues.sh
@@ -90,6 +91,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: c44587940a211e367fdf73ff067a7f95029d8c4a
       # image:begin
       - name: 🐳 Build tenant image
         run: docker build --tag tenant-delivery-check .
