@@ -58,8 +58,8 @@ validate_contract() {
 		'.jobs."delivery-inputs".name == "Delivery inputs"'
 	assert_ci "delivery job must have only audited keys" \
 		'(.jobs."delivery-inputs" | keys | sort | join(",")) == "name,permissions,runs-on,steps"'
-	assert_ci "delivery job must use the hosted runner" \
-		'.jobs."delivery-inputs"."runs-on" == "ubuntu-latest"'
+	assert_ci "delivery job must use the pinned x64 hosted runner" \
+		'.jobs."delivery-inputs"."runs-on" == "ubuntu-24.04"'
 	assert_ci "delivery job must be unconditional" \
 		'(.jobs."delivery-inputs" | has("if") | not)'
 	assert_ci "delivery job must have no dependencies" \

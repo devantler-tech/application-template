@@ -17,7 +17,7 @@ jobs:
   # stack:begin
   stack:
     name: Stack
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     steps:
       - name: Placeholder
@@ -39,7 +39,7 @@ jobs:
   # tenancy:begin
   workflow-queues:
     name: Workflow queues
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -78,7 +78,7 @@ jobs:
   # manifests:end
   delivery-inputs:
     name: Delivery inputs
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read # checkout only; tenant code runs without secrets or write authority
     steps:
@@ -164,7 +164,7 @@ jobs:
 
   ci-required-checks:
     name: CI - Required Checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     needs:
       - stack
       - lint # lint
