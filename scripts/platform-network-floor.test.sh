@@ -240,6 +240,12 @@ validate_network_floor() {
 			([.spec.template.spec.containers[] | select(.name == "app")] | length) == 1
 		] | all
 	'
+	local_app_backend='
+		.name == "app",
+		((.group // "") == ""),
+		((.kind // "Service") == "Service"),
+		(has("namespace") | not),
+		((.weight // 1) > 0)'
 	# shellcheck disable=SC2016
 	assert_yq "rendered tenant HTTPRoute lacks one local core Service app backend" "$http_route" '
 		[
@@ -255,13 +261,7 @@ validate_network_floor() {
 			(.spec.rules | length) == 1,
 			(.spec.rules[0] | keys | length) == 1,
 			(.spec.rules[0].backendRefs | length) == 1,
-			([.spec.rules[].backendRefs[] | select([
-				.name == "app",
-				((.group // "") == ""),
-				((.kind // "Service") == "Service"),
-				(has("namespace") | not),
-				((.weight // 1) > 0)
-			] | all)] | length) == 1
+			([.spec.rules[].backendRefs[] | select(['"$local_app_backend"'] | all)] | length) == 1
 		] | all
 	'
 
@@ -282,12 +282,7 @@ validate_network_floor() {
 	# shellcheck disable=SC2016
 	assert_yq "rendered HTTPRoute backend port no longer matches the app Service port" "$http_route" '
 		[.spec.rules[].backendRefs[]
-			| select([
-				.name == "app",
-				((.group // "") == ""),
-				((.kind // "Service") == "Service"),
-				(has("namespace") | not),
-				((.weight // 1) > 0),
+			| select(['"$local_app_backend"',
 				((.port | tostring) == strenv(app_service_port))
 			] | all)
 		] | length == 1

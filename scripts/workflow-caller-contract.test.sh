@@ -3,7 +3,7 @@
 set -eu
 
 script_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
-repo_root=$(dirname -- "$script_dir")
+repo_root=${script_dir%/*}
 cd_workflow=$repo_root/.github/workflows/cd.yaml
 release_workflow=$repo_root/.github/workflows/release.yaml
 template_sync_workflow=$repo_root/.github/workflows/template-sync.yaml
@@ -11,11 +11,8 @@ validation_workflow=$repo_root/.github/workflows/validate-scaffold.yaml
 reference=$repo_root/docs/REFERENCE.md
 template_sync_ignore=$repo_root/.templatesyncignore
 
-# Report an unsafe scaffold caller configuration and stop the contract run.
-fail() {
-	printf 'FAIL: %s\n' "$*" >&2
-	exit 1
-}
+# shellcheck source=scripts/scaffold-contract-helpers.sh
+. "$script_dir/scaffold-contract-helpers.sh"
 
 mutation_dir=
 trap 'rm -rf ${mutation_dir:+"$mutation_dir"}' EXIT
@@ -58,28 +55,12 @@ validate_contract() {
 		"$template_sync_file" >/dev/null ||
 		fail 'template sync must grant id-token: write so the shared workflow can use the GitHub token broker'
 
-	yq eval -e '
-		[
-			.jobs."validate-scaffold".steps[]
-			| select(
-				(.run // "") == "sh scripts/workflow-caller-contract.test.sh"
-				and ((has("if") or has("continue-on-error")) | not)
-			)
-		] | length == 1
-	' "$validation_file" >/dev/null ||
+	require_scaffold_contract_step "$validation_file" 'sh scripts/workflow-caller-contract.test.sh' ||
 		fail 'the workflow-caller contract must run unconditionally in required scaffold validation'
 
-	owned_ignore_block=$(awk '
-		/^\*\*Yours \(list these in `\.templatesyncignore`\):\*\*$/ { found = 1; next }
-		found && /^```gitignore$/ { inside = 1; next }
-		inside && /^```$/ { exit }
-		inside { print }
-	' "$reference_file")
-	printf '%s\n' "$owned_ignore_block" |
-		grep -Fxq -- 'scripts/workflow-caller-contract.test.sh' ||
-		fail 'reference ignore example lacks the workflow-caller contract'
-	grep -Fxq -- 'scripts/workflow-caller-contract.test.sh' "$ignore_file" ||
-		fail '.templatesyncignore lacks the workflow-caller contract'
+	require_owned_scaffold_paths "$reference_file" "$ignore_file" \
+		'scripts/workflow-caller-contract.test.sh' \
+		'scripts/scaffold-contract-helpers.sh'
 	grep -Fq "\`scripts/workflow-caller-contract.test.sh\`" "$reference_file" ||
 		fail 'reference ownership table lacks the workflow-caller contract'
 	grep -Fq 'sh scripts/workflow-caller-contract.test.sh' "$reference_file" ||

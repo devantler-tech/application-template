@@ -3,16 +3,24 @@
 set -eu
 
 script_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
-repo_root=$(dirname -- "$script_dir")
-workflow=$repo_root/.github/workflows/validate-scaffold.yaml
+repo_root=${script_dir%/*}
 runtime=$repo_root/scripts/tenant-rbac.test.sh
+workflow=$repo_root/.github/workflows/validate-scaffold.yaml
 pod_security_runtime=$repo_root/scripts/pod-security-admission.test.sh
 reference=$repo_root/docs/REFERENCE.md
 template_sync_ignore=$repo_root/.templatesyncignore
 
-fail() {
-	echo "FAIL: $*" >&2
-	exit 1
+# shellcheck source=scripts/scaffold-contract-helpers.sh
+. "$script_dir/scaffold-contract-helpers.sh"
+
+required_role_files() {
+	printf '%s\n' \
+		tenant-edit.yaml \
+		tenant-base-edit.yaml \
+		cilium-tenant-edit.yaml \
+		cnpg-tenant-edit.yaml \
+		external-secrets-tenant-edit.yaml \
+		gateway-tenant-edit.yaml
 }
 
 validate_contract() {
@@ -54,13 +62,12 @@ validate_contract() {
 	grep -Fq 'sh "$repo_root/scripts/tenant-rbac.test.sh"' "$pod_security_file" ||
 		fail "Pod Security runtime does not exercise tenant RBAC before cluster cleanup"
 
+	required_role_files | while IFS= read -r role_file; do
+		grep -Fq -- "$role_file" "$runtime_file" ||
+			fail "tenant RBAC runtime lacks: $role_file"
+	done || return 1
+
 	for needle in \
-		'tenant-edit.yaml' \
-		'tenant-base-edit.yaml' \
-		'cilium-tenant-edit.yaml' \
-		'cnpg-tenant-edit.yaml' \
-		'external-secrets-tenant-edit.yaml' \
-		'gateway-tenant-edit.yaml' \
 		'authorization.k8s.io/v1' \
 		'kind: "SubjectAccessReview"' \
 		'SubjectAccessReview request failed' \
@@ -95,21 +102,9 @@ validate_contract() {
 			fail "tenant RBAC runtime lacks: $needle"
 	done
 
-	owned_ignore_block=$(awk '
-		/^\*\*Yours \(list these in `\.templatesyncignore`\):\*\*$/ { found = 1; next }
-		found && /^```gitignore$/ { inside = 1; next }
-		inside && /^```$/ { exit }
-		inside { print }
-	' "$reference_file")
-	for scaffold_path in \
+	require_owned_scaffold_paths "$reference_file" "$ignore_file" \
 		'scripts/tenant-rbac.test.sh' \
 		'scripts/tenant-rbac-contract.test.sh'
-	do
-		printf '%s\n' "$owned_ignore_block" | grep -Fxq -- "$scaffold_path" ||
-			fail "reference ignore example lacks: $scaffold_path"
-		grep -Fxq -- "$scaffold_path" "$ignore_file" ||
-			fail ".templatesyncignore lacks: $scaffold_path"
-	done
 }
 
 if [ "${1:-}" = "--validate" ]; then
@@ -135,32 +130,11 @@ run_mutation() {
 	reference_mutation=${5:-}
 	ignore_mutation=${6:-}
 
-	cp "$workflow" "$mutation_dir/workflow.yaml"
-	cp "$runtime" "$mutation_dir/runtime.sh"
-	cp "$pod_security_runtime" "$mutation_dir/pod-security.sh"
-	cp "$reference" "$mutation_dir/REFERENCE.md"
-	cp "$template_sync_ignore" "$mutation_dir/templatesyncignore"
-
-	if [ -n "$workflow_mutation" ]; then
-		yq eval "$workflow_mutation" "$mutation_dir/workflow.yaml" > "$mutation_dir/mutant.yaml"
-		mv "$mutation_dir/mutant.yaml" "$mutation_dir/workflow.yaml"
-	fi
-	if [ -n "$runtime_mutation" ]; then
-		sed "$runtime_mutation" "$mutation_dir/runtime.sh" > "$mutation_dir/mutant.sh"
-		mv "$mutation_dir/mutant.sh" "$mutation_dir/runtime.sh"
-	fi
-	if [ -n "$pod_security_mutation" ]; then
-		sed "$pod_security_mutation" "$mutation_dir/pod-security.sh" > "$mutation_dir/mutant.sh"
-		mv "$mutation_dir/mutant.sh" "$mutation_dir/pod-security.sh"
-	fi
-	if [ -n "$reference_mutation" ]; then
-		sed "$reference_mutation" "$mutation_dir/REFERENCE.md" > "$mutation_dir/mutant.md"
-		mv "$mutation_dir/mutant.md" "$mutation_dir/REFERENCE.md"
-	fi
-	if [ -n "$ignore_mutation" ]; then
-		sed "$ignore_mutation" "$mutation_dir/templatesyncignore" > "$mutation_dir/mutant.ignore"
-		mv "$mutation_dir/mutant.ignore" "$mutation_dir/templatesyncignore"
-	fi
+	copy_yaml_fixture "$workflow" "$mutation_dir/workflow.yaml" "$workflow_mutation"
+	copy_text_fixture "$runtime" "$mutation_dir/runtime.sh" "$runtime_mutation"
+	copy_text_fixture "$pod_security_runtime" "$mutation_dir/pod-security.sh" "$pod_security_mutation"
+	copy_text_fixture "$reference" "$mutation_dir/REFERENCE.md" "$reference_mutation"
+	copy_text_fixture "$template_sync_ignore" "$mutation_dir/templatesyncignore" "$ignore_mutation"
 
 	if (validate_contract \
 		"$mutation_dir/workflow.yaml" \
@@ -204,14 +178,7 @@ run_mutation "actual ignore removed" '' '' '' '' \
 fake_bin=$mutation_dir/fake-bin
 fake_roles=$mutation_dir/cluster-roles
 mkdir -p "$fake_bin" "$fake_roles"
-for role_file in \
-	tenant-edit.yaml \
-	tenant-base-edit.yaml \
-	cilium-tenant-edit.yaml \
-	cnpg-tenant-edit.yaml \
-	external-secrets-tenant-edit.yaml \
-	gateway-tenant-edit.yaml
-do
+required_role_files | while IFS= read -r role_file; do
 	: > "$fake_roles/$role_file"
 done
 
