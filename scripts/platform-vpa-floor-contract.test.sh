@@ -4,17 +4,14 @@
 set -eu
 
 script_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
-repo_root=$(dirname -- "$script_dir")
-workflow=$repo_root/.github/workflows/validate-scaffold.yaml
+repo_root=${script_dir%/*}
 runtime=$repo_root/scripts/platform-vpa-floor.test.sh
+workflow=$repo_root/.github/workflows/validate-scaffold.yaml
 reference=$repo_root/docs/REFERENCE.md
 template_sync_ignore=$repo_root/.templatesyncignore
 
-# Report a structural contract violation and stop the current validation path.
-fail() {
-	echo "FAIL: $*" >&2
-	exit 1
-}
+# shellcheck source=scripts/scaffold-contract-helpers.sh
+. "$script_dir/scaffold-contract-helpers.sh"
 
 # Validate the workflow, runtime, documentation, and ownership markers as one contract.
 validate_contract() {
@@ -27,39 +24,15 @@ validate_contract() {
 
 	# Consume live Platform main read-only, limited to the policy catalogue that
 	# supplies the generated VPA floor.
-	# shellcheck disable=SC2016
-	yq eval -e '
-		[.jobs.admissibility.steps[]
-			| select(.with.repository == "devantler-tech/platform")
-			| select(
-				(.uses | test("^actions/checkout@[0-9a-f]{40}$"))
-				and .with.path == ".platform"
-				and .with."persist-credentials" == false
+	require_platform_checkout "$workflow_file" '
 				and (.with | has("ref") | not)
 				and ((.with."sparse-checkout" | split("\n") | map(select(. != "")))
 					| contains(["k8s/bases/infrastructure/cluster-policies"]))
-			)
-		] | length == 1
-	' "$workflow_file" >/dev/null ||
+	' ||
 		fail "Platform VPA-floor checkout is missing or mutable"
-	# The step may run only once the shared policies are checked out, so it reports on its own
-	# instead of being skipped by an unrelated earlier failure. Any other condition can skip it.
-	# shellcheck disable=SC2016
-	CONTRACT_IF="!cancelled() && steps.checkout-shared-policies.outcome == 'success'" yq eval -e '
-		[.jobs.admissibility.steps[] | select(
-			(.run // "") == "sh scripts/platform-vpa-floor.test.sh"
-			and (has("continue-on-error") | not)
-			and ((has("if") | not) or .if == strenv(CONTRACT_IF))
-		)] | length == 1
-	' "$workflow_file" >/dev/null ||
+	require_admissibility_runtime_step "$workflow_file" 'sh scripts/platform-vpa-floor.test.sh' ||
 		fail "Platform VPA-floor runtime step is missing or conditional"
-	# shellcheck disable=SC2016
-	yq eval -e '
-		[.jobs."validate-scaffold".steps[] | select(
-			(.run // "") == "sh scripts/platform-vpa-floor-contract.test.sh"
-			and ((has("if") or has("continue-on-error")) | not)
-		)] | length == 1
-	' "$workflow_file" >/dev/null ||
+	require_scaffold_contract_step "$workflow_file" 'sh scripts/platform-vpa-floor-contract.test.sh' ||
 		fail "Platform VPA-floor contract step is missing or conditional"
 
 	for needle in \
@@ -87,21 +60,9 @@ validate_contract() {
 			fail "Platform VPA-floor runtime lacks: $needle"
 	done
 
-	owned_ignore_block=$(awk '
-		/^\*\*Yours \(list these in `\.templatesyncignore`\):\*\*$/ { found = 1; next }
-		found && /^```gitignore$/ { inside = 1; next }
-		inside && /^```$/ { exit }
-		inside { print }
-	' "$reference_file")
-	for scaffold_path in \
+	require_owned_scaffold_paths "$reference_file" "$ignore_file" \
 		'scripts/platform-vpa-floor.test.sh' \
 		'scripts/platform-vpa-floor-contract.test.sh'
-	do
-		printf '%s\n' "$owned_ignore_block" | grep -Fxq -- "$scaffold_path" ||
-			fail "reference ignore example lacks: $scaffold_path"
-		grep -Fxq -- "$scaffold_path" "$ignore_file" ||
-			fail ".templatesyncignore lacks: $scaffold_path"
-	done
 
 	# shellcheck disable=SC2016
 	grep -Fq '`scripts/platform-vpa-floor*.test.sh`' "$reference_file" ||
@@ -122,67 +83,28 @@ validate_contract "$workflow" "$runtime" "$reference" "$template_sync_ignore"
 mutation_dir=$(mktemp -d)
 trap 'rm -rf "$mutation_dir"' EXIT
 
-# Apply one isolated mutation and require the structural validator to reject it.
-run_mutation() {
-	description=$1
-	workflow_mutation=$2
-	runtime_mutation=$3
-	reference_mutation=${4:-}
-	ignore_mutation=${5:-}
-
-	cp "$workflow" "$mutation_dir/workflow.yaml"
-	cp "$runtime" "$mutation_dir/runtime.sh"
-	cp "$reference" "$mutation_dir/REFERENCE.md"
-	cp "$template_sync_ignore" "$mutation_dir/templatesyncignore"
-
-	if [ -n "$workflow_mutation" ]; then
-		yq eval "$workflow_mutation" "$mutation_dir/workflow.yaml" > "$mutation_dir/workflow-mutant.yaml"
-		mv "$mutation_dir/workflow-mutant.yaml" "$mutation_dir/workflow.yaml"
-	fi
-	if [ -n "$runtime_mutation" ]; then
-		sed "$runtime_mutation" "$mutation_dir/runtime.sh" > "$mutation_dir/runtime-mutant.sh"
-		mv "$mutation_dir/runtime-mutant.sh" "$mutation_dir/runtime.sh"
-	fi
-	if [ -n "$reference_mutation" ]; then
-		sed "$reference_mutation" "$mutation_dir/REFERENCE.md" > "$mutation_dir/reference-mutant.md"
-		mv "$mutation_dir/reference-mutant.md" "$mutation_dir/REFERENCE.md"
-	fi
-	if [ -n "$ignore_mutation" ]; then
-		sed "$ignore_mutation" "$mutation_dir/templatesyncignore" > "$mutation_dir/ignore-mutant"
-		mv "$mutation_dir/ignore-mutant" "$mutation_dir/templatesyncignore"
-	fi
-
-	if (validate_contract \
-		"$mutation_dir/workflow.yaml" \
-		"$mutation_dir/runtime.sh" \
-		"$mutation_dir/REFERENCE.md" \
-		"$mutation_dir/templatesyncignore") >/dev/null 2>&1; then
-		fail "mutation passed: $description"
-	fi
-}
-
-run_mutation "live VPA-floor invocation removed" \
+require_scaffold_mutation_rejected "live VPA-floor invocation removed" \
 	'del(.jobs.admissibility.steps[] | select(.run == "sh scripts/platform-vpa-floor.test.sh"))' ''
-run_mutation "live VPA-floor invocation made conditional" \
+require_scaffold_mutation_rejected "live VPA-floor invocation made conditional" \
 	'(.jobs.admissibility.steps[] | select(.run == "sh scripts/platform-vpa-floor.test.sh")).if = "false"' ''
-run_mutation "contract invocation removed" \
+require_scaffold_mutation_rejected "contract invocation removed" \
 	'del(.jobs."validate-scaffold".steps[] | select(.run == "sh scripts/platform-vpa-floor-contract.test.sh"))' ''
-run_mutation "Platform policy checkout removed" \
+require_scaffold_mutation_rejected "Platform policy checkout removed" \
 	'(.jobs.admissibility.steps[] | select(.with.repository == "devantler-tech/platform").with."sparse-checkout") |= sub("k8s/bases/infrastructure/cluster-policies\\n"; "")' ''
-run_mutation "Platform checkout pinned away from live main" \
+require_scaffold_mutation_rejected "Platform checkout pinned away from live main" \
 	'(.jobs.admissibility.steps[] | select(.with.repository == "devantler-tech/platform").with.ref) = "stale-ref"' ''
-run_mutation "runtime comparison removed" '' '/resources.requests.cpu/d'
-run_mutation "runtime mutation controls removed" '' '/run_mutation/d'
-run_mutation "Platform CPU floor removal control removed" '' \
+require_scaffold_mutation_rejected "runtime comparison removed" '' '/resources.requests.cpu/d'
+require_scaffold_mutation_rejected "runtime mutation controls removed" '' '/run_mutation/d'
+require_scaffold_mutation_rejected "Platform CPU floor removal control removed" '' \
 	'/^run_mutation "Platform CPU floor removed"/{N;d;}'
 # shellcheck disable=SC2016
-run_mutation "reference ownership marker removed" '' '' \
+require_scaffold_mutation_rejected "reference ownership marker removed" '' '' \
 	'/`scripts\/platform-vpa-floor\*\.test\.sh`/d'
-run_mutation "reference local validation marker removed" '' '' \
+require_scaffold_mutation_rejected "reference local validation marker removed" '' '' \
 	'/sh scripts\/platform-vpa-floor-contract\.test\.sh/d'
-run_mutation "reference runtime ownership marker removed" '' '' \
+require_scaffold_mutation_rejected "reference runtime ownership marker removed" '' '' \
 	'/^scripts\/platform-vpa-floor\.test\.sh$/d'
-run_mutation ".templatesyncignore contract marker removed" '' '' '' \
+require_scaffold_mutation_rejected ".templatesyncignore contract marker removed" '' '' '' \
 	'/^scripts\/platform-vpa-floor-contract\.test\.sh$/d'
 
 echo "PASS: Platform VPA-floor structural contract (happy path + 12 safety mutations)"

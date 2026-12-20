@@ -28,8 +28,7 @@ DISABLE:
   - TYPESCRIPT
   - TSX
   - JSX
-  # Spelling and copy-paste detection are opt-in: add them back in .mega-linter.yml.
-  - COPYPASTE
+  # Applications can enable spelling checks in .mega-linter.yml.
   - SPELL
 DISABLE_LINTERS:
   # The organization's required zizmor and dependency-review workflows cover these.
