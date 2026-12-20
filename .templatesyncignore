@@ -69,6 +69,7 @@ scripts/platform-vpa-floor.test.sh
 scripts/platform-vpa-floor-contract.test.sh
 scripts/validate-workflow-queues.test.sh
 .github/workflows/validate-scaffold.yaml
+.github/workflows/megalinter-on-main.yaml
 
 # --- The scaffold and its stacks (template-only; scripts/scaffold.sh removes them) ---
 # stacks/ holds the Go and .NET sources the scaffold copies once. After that the

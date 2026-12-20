@@ -308,6 +308,7 @@ drop template "$ci"
 drop template "$dependabot"
 drop template AGENTS.md
 rm -rf stacks .github/workflows/validate-scaffold.yaml .github/workflows/validate-stacks.yaml \
+	.github/workflows/megalinter-on-main.yaml \
 	scripts/scaffold.sh scripts/scaffold.test.sh \
 	scripts/rename-placeholders.sh scripts/rename-placeholders.test.sh \
 	scripts/agent-instructions.test.sh scripts/workflow-caller-contract.test.sh \

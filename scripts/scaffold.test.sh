@@ -28,6 +28,7 @@ copy_template() {
 
 # Paths the scaffold always removes, and the tenant plumbing it removes without --tenancy.
 template_only='stacks .github/workflows/validate-scaffold.yaml .github/workflows/validate-stacks.yaml
+.github/workflows/megalinter-on-main.yaml
 scripts/scaffold.sh scripts/scaffold.test.sh scripts/rename-placeholders.sh
 scripts/rename-placeholders.test.sh scripts/agent-instructions.test.sh
 scripts/workflow-caller-contract.test.sh scripts/tenant-ci-contract.test.sh scripts/scaffold-contract-helpers.sh
