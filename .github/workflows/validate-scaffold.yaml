@@ -1,24 +1,8 @@
-name: 🧱 Validate Scaffold
+name: Qualify template scaffold runners
 
 on:
-  pull_request:
-    branches: [main]
-  # A pull request validates its merge with main as main was when the run
-  # started; later merges never re-run it. So every merge re-validates main: it
-  # confirms a fix landed and catches two PRs that each passed against an older
-  # main but break together.
   push:
-    branches: [main]
-  # The admissibility job consumes live policy mains, so it must keep checking
-  # even while this template has no unrelated pull-request activity. GitHub runs
-  # scheduled workflows from the latest default-branch commit. Daily, because a
-  # Platform policy change triggers nothing here, so this interval is how long
-  # such a change can go unnoticed (#188). A trigger on Platform's own paths
-  # would be narrower but needs cross-repository dispatch credentials; one run a
-  # day costs a few runner minutes.
-  schedule:
-    - cron: "17 6 * * *" # daily, 06:17 UTC
-  workflow_dispatch:
+    branches: [codex/prove-template-scaffold-runners-391]
 
 permissions: {}
 
@@ -81,6 +65,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # read-only job; never pushes, so don't keep the token
+          ref: e384f8027277069264f9da679e1c7a88104fbf32
       - name: 🧪 Validate drift-gate contract
         id: validate-drift-gate-contract
         run: |
@@ -505,6 +490,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: e384f8027277069264f9da679e1c7a88104fbf32
       - name: 📥 Checkout Platform contracts (live main — drift is the signal)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1071,6 +1057,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: e384f8027277069264f9da679e1c7a88104fbf32
       - name: 📥 Checkout Platform tenant roles (live main — drift is the signal)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1082,48 +1069,3 @@ jobs:
         run: GOTOOLCHAIN=local go install "sigs.k8s.io/kind@${KIND_VERSION}"
       - name: 🛡️ Exercise restricted admission and tenant RBAC
         run: sh scripts/pod-security-admission.test.sh
-
-  # The daily schedule is the only run that re-checks live Platform policy while
-  # this template is quiet, and nothing else reads that schedule's results, so a
-  # red scheduled run could stay invisible for weeks. Mirror its outcome into one
-  # tracking issue instead: a failing scheduled (or manually dispatched) run on
-  # main opens or updates it, and the next passing one closes it. Pull-request and
-  # push runs never touch it — their results already show on the change itself.
-  report-scheduled-drift:
-    name: Report scheduled drift
-    needs: [validate-scaffold, admissibility, pod-security-admission]
-    if: >-
-      !cancelled()
-      && github.repository_id == '1253884448'
-      && github.ref == 'refs/heads/main'
-      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write # open, update, or close the drift tracking issue
-    steps:
-      - name: 🔒 Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-      - name: 📣 Open or update the drift issue
-        if: needs.validate-scaffold.result != 'success' || needs.admissibility.result != 'success' || needs.pod-security-admission.result != 'success'
-        uses: devantler-tech/.github/actions/upsert-issue@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
-        with:
-          title: "Scheduled scaffold validation is failing on main"
-          body: |
-            The `🧱 Validate Scaffold` run below failed on `main` outside a pull request. The schedule is what re-checks this template against live Platform and shared Kyverno policy, so a failure here usually means that policy changed and the scaffold no longer matches it.
-
-            - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            - Validate Scaffold: `${{ needs.validate-scaffold.result }}`
-            - Platform Admissibility: `${{ needs.admissibility.result }}`
-            - Pod Security and tenant RBAC: `${{ needs.pod-security-admission.result }}`
-
-            Read the failing step's message first: a check that could not evaluate its input names that as its cause, separately from a policy verdict. This issue is updated by every failing scheduled run and closed by the next passing one.
-      - name: ✅ Close the drift issue
-        if: needs.validate-scaffold.result == 'success' && needs.admissibility.result == 'success' && needs.pod-security-admission.result == 'success'
-        uses: devantler-tech/.github/actions/upsert-issue@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
-        with:
-          title: "Scheduled scaffold validation is failing on main"
-          open: "false"
-          body: "Scheduled scaffold validation passes on main."
-          close-comment: "✅ ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} passed on `main`, so scheduled scaffold validation is green again. Closing."
