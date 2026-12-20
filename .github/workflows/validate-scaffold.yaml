@@ -59,7 +59,7 @@ jobs:
     name: Validate Scaffold
     # The template repository, matched by its ID so the guard survives renames.
     if: github.repository_id == '1253884448'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read # checkout
     env:
@@ -490,7 +490,7 @@ jobs:
   admissibility:
     name: Platform Admissibility
     if: github.repository_id == '1253884448'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read # checkouts
     env:
@@ -1055,7 +1055,7 @@ jobs:
   pod-security-admission:
     name: Pod Security and tenant RBAC
     if: github.repository_id == '1253884448'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     env:
