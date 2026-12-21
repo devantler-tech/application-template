@@ -26,20 +26,19 @@ own_release_directory='/\.github/workflows/'
 own_release_workflow='cd'
 own_release_ref_tail='\.yaml@refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*)|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.((0|[1-9][0-9]*)|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?'
 own_release_tail=$own_release_directory$own_release_workflow$own_release_ref_tail
-# Platform's preview guard (platform#6561): a Tenant named `<name>-dev` is a
-# preview that gets its own namespace and no reconciler. Every envelope part this
-# starter relies on must stay outside that guard, and nowhere else conditional.
-# The quotes are CEL text compared verbatim, never shell syntax.
+# Match the existing preview rules until Platform finishes #8102. The tenant
+# namespace and the three resource conditions must change together.
+# The CEL quotes are compared verbatim as text.
 # shellcheck disable=SC2089
 not_preview="schema.metadata.name != schema.spec.name + '-dev'"
 # shellcheck disable=SC2089
-tenant_namespace_name="\${schema.metadata.name == schema.spec.name + '-dev' ? schema.metadata.name : schema.spec.name}"
-kustomization_when="\${schema.spec.source.reconcileApplication && $not_preview}"
+preview_namespace_name="\${schema.metadata.name == schema.spec.name + '-dev' ? schema.metadata.name : schema.spec.name}"
+preview_kustomization_when="\${schema.spec.source.reconcileApplication && $not_preview}"
 not_preview="\${$not_preview}"
 # A fixed sample repository instantiates the generic Tenant's dynamic name.
 probe_repository=tenant-envelope-probe
 # shellcheck disable=SC2090
-export expected_oidc_issuer stable_semver_filter not_preview tenant_namespace_name kustomization_when
+export expected_oidc_issuer stable_semver_filter not_preview preview_namespace_name preview_kustomization_when
 
 # Report the failed invariant and stop the envelope check with a nonzero status.
 fail() {
@@ -305,12 +304,23 @@ validate_platform() {
 		and ([.spec.resources[] | select(.id == "ociRepository")] | length) == 1
 		and $namespace.kind == "Namespace"
 		and ($namespace.metadata.name | tag == "!!str")
-		and $namespace.metadata.name == strenv(tenant_namespace_name)
+		and (
+			($namespace.metadata.name == "${schema.spec.name}"
+				and ($serviceAccountResource | has("includeWhen") | not)
+				and ($roleBindingResource | has("includeWhen") | not)
+				and ($kustomizationResource.includeWhen | tag == "!!seq")
+				and ($kustomizationResource.includeWhen | join("|")) == "${schema.spec.source.reconcileApplication}")
+			or ($namespace.metadata.name == strenv(preview_namespace_name)
+				and ($serviceAccountResource.includeWhen | tag == "!!seq")
+				and ($serviceAccountResource.includeWhen | join("|")) == strenv(not_preview)
+				and ($roleBindingResource.includeWhen | tag == "!!seq")
+				and ($roleBindingResource.includeWhen | join("|")) == strenv(not_preview)
+				and ($kustomizationResource.includeWhen | tag == "!!seq")
+				and ($kustomizationResource.includeWhen | join("|")) == strenv(preview_kustomization_when))
+		)
 		and $namespace.metadata.labels."app.kubernetes.io/managed-by" == "kro"
 		and $namespace.metadata.labels."pod-security.kubernetes.io/enforce" == "restricted"
 		and $namespace.metadata.labels."pod-security.kubernetes.io/enforce-version" == "latest"
-		and (($serviceAccountResource | has("includeWhen") | not)
-			or ($serviceAccountResource.includeWhen | join("|")) == strenv(not_preview))
 		and $serviceAccount.kind == "ServiceAccount"
 		and $serviceAccount.metadata.name == "${schema.spec.name}"
 		and $serviceAccount.metadata.namespace == "${tenantNamespace.metadata.name}"
@@ -331,8 +341,6 @@ validate_platform() {
 		and $ociRepository.spec.verify.matchOIDCIdentity[0].issuer == strenv(expected_oidc_issuer)
 		and ($ociRepository.spec.verify.matchOIDCIdentity[0].subject | tag == "!!str")
 		and ($ociRepository.spec.verify.matchOIDCIdentity[0].subject | test("[[:cntrl:]]") | not)
-		and (($roleBindingResource | has("includeWhen") | not)
-			or ($roleBindingResource.includeWhen | join("|")) == strenv(not_preview))
 		and $roleBinding.kind == "RoleBinding"
 		and $roleBinding.metadata.name == "${schema.spec.name}"
 		and $roleBinding.metadata.namespace == "${tenantNamespace.metadata.name}"
@@ -345,7 +353,6 @@ validate_platform() {
 		and $roleBinding.subjects[0].namespace == "${tenantNamespace.metadata.name}"
 		and ([.spec.resources[] | select(.id == "kustomization")] | length) == 1
 		and ([.spec.resources[] | select(.template.kind == "Kustomization")] | length) == 1
-		and ($kustomizationResource.includeWhen | join("|")) == strenv(kustomization_when)
 		and .spec.schema.types.TenantSource.reconcileApplication == "boolean | default=true validation=\"self || !oldSelf\""
 		and $kustomization.kind == "Kustomization"
 		and $kustomization.metadata.namespace == "${tenantNamespace.metadata.name}"
@@ -492,19 +499,24 @@ cp -R \
 # from zero and would abort the suite on its very first mutation.
 mutations_run=0
 
-# Reject a mutated Platform envelope and count it as a safety control.
+# Check a mutated Platform envelope, normally expecting it to be rejected.
 run_mutation() {
-	mutations_run=$((mutations_run + 1))
 	description=$1
 	relative_file=$2
 	mutation=$3
+	expected_result=${4:-reject}
 	mutant=$mutation_dir/mutant
 	rm -rf "$mutant"
 	cp -R "$baseline" "$mutant"
 	yq eval "$mutation" "$mutant/$relative_file" > "$mutation_dir/mutant.yaml"
 	mv "$mutation_dir/mutant.yaml" "$mutant/$relative_file"
+	result=reject
 	if (validate_platform "$mutant") >/dev/null 2>&1; then
-		fail "mutation passed: $description"
+		result=accept
+	fi
+	[ "$result" = "$expected_result" ] || fail "Platform envelope control failed: $description ($result)"
+	if [ "$expected_result" = reject ]; then
+		mutations_run=$((mutations_run + 1))
 	fi
 }
 
@@ -753,8 +765,18 @@ run_mutation "KRO OCI stream widened to pre-releases" "$rgd_path" \
 	'(.spec.resources[] | select(.id == "ociRepository").template.spec.ref.semver) = ">=0.0.0-0"'
 run_mutation "KRO OCI stream filter widened" "$rgd_path" \
 	'(.spec.resources[] | select(.id == "ociRepository").template.spec.ref.semverFilter) = ".*"'
-# The preview guard (platform#6561) may only exclude a `<name>-dev` Tenant;
-# any other condition could drop the reconciler or rename the starter namespace.
+# Check the production tenant envelope after all preview rules are removed.
+# shellcheck disable=SC2016
+production_envelope='
+	(.spec.resources[] | select(.id == "tenantNamespace").template.metadata.name) = "${schema.spec.name}" |
+	del(.spec.resources[] | select(.id == "serviceAccount" or .id == "roleBinding").includeWhen) |
+	(.spec.resources[] | select(.id == "kustomization").includeWhen) = ["${schema.spec.source.reconcileApplication}"]
+'
+run_mutation "KRO envelope after preview retirement" "$rgd_path" "$production_envelope" accept
+run_mutation "KRO envelope retains only the legacy reconciler guard" "$rgd_path" \
+	"$production_envelope"' | (.spec.resources[] | select(.id == "kustomization").includeWhen) = [strenv(preview_kustomization_when)]'
+run_mutation "KRO envelope retains only the legacy namespace selector" "$rgd_path" \
+	"$production_envelope"' | (.spec.resources[] | select(.id == "tenantNamespace").template.metadata.name) = strenv(preview_namespace_name)'
 run_mutation "ServiceAccount gated by another condition" "$rgd_path" \
 	"(.spec.resources[] | select(.id == \"serviceAccount\").includeWhen) = [\"\${schema.spec.webApp}\"]"
 run_mutation "RoleBinding gated by another condition" "$rgd_path" \
@@ -816,10 +838,6 @@ run_mutation "KRO reconciler kind changed" "$rgd_path" \
 	'(.spec.resources[] | select(.id == "kustomization").template.kind) = "ConfigMap"'
 run_mutation "KRO duplicate application reconciler added" "$rgd_path" \
 	'.spec.resources += [.spec.resources[] | select(.id == "kustomization") | .id = "alternateKustomization"]'
-# This is the literal KRO CEL expression written into the mutant.
-# shellcheck disable=SC2016
-run_mutation "KRO application reconciler runs in previews" "$rgd_path" \
-	'(.spec.resources[] | select(.id == "kustomization").includeWhen) = ["${schema.spec.source.reconcileApplication}"]'
 run_mutation "KRO application reconciler enables decryption" "$rgd_path" \
 	'(.spec.resources[] | select(.id == "kustomization").template.spec.decryption) = {"provider": "sops"}'
 run_mutation "KRO GHCR credential resource re-added" "$rgd_path" \
