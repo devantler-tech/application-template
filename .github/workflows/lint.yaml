@@ -27,6 +27,8 @@ jobs:
           persist-credentials: false
       - name: Validate concurrency queues before the compatibility rule
         run: bash scripts/validate-workflow-queues.sh
+      - name: Require zero copy-paste findings
+        uses: devantler-tech/.github/.github/actions/require-zero-jscpd@b7924213e81aca515c174172d51750a49472f1a2 # Protected zero-duplication gate
       # Use a complete report to include any advisory findings in the verdict.
       - name: 🧹 MegaLinter
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
