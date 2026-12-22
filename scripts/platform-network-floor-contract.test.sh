@@ -4,16 +4,14 @@
 set -eu
 
 script_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
-repo_root=$(dirname -- "$script_dir")
-workflow=$repo_root/.github/workflows/validate-scaffold.yaml
+repo_root=${script_dir%/*}
 runtime=$repo_root/scripts/platform-network-floor.test.sh
+workflow=$repo_root/.github/workflows/validate-scaffold.yaml
 reference=$repo_root/docs/REFERENCE.md
 template_sync_ignore=$repo_root/.templatesyncignore
 
-fail() {
-	echo "FAIL: $*" >&2
-	exit 1
-}
+# shellcheck source=scripts/scaffold-contract-helpers.sh
+. "$script_dir/scaffold-contract-helpers.sh"
 
 validate_contract() {
 	workflow_file=$1
@@ -25,14 +23,7 @@ validate_contract() {
 
 	# The Platform source must be live main, read-only, and limited to the policy
 	# catalogue that supplies the generated floor.
-	# shellcheck disable=SC2016
-	yq eval -e '
-		[.jobs.admissibility.steps[]
-			| select(.with.repository == "devantler-tech/platform")
-			| select(
-				(.uses | test("^actions/checkout@[0-9a-f]{40}$"))
-				and .with.path == ".platform"
-				and .with."persist-credentials" == false
+	require_platform_checkout "$workflow_file" '
 				and (.with | has("ref") | not)
 				and ((.with."sparse-checkout" | split("\n") | map(select(. != "")))
 					| contains([
@@ -40,28 +31,11 @@ validate_contract() {
 						"k8s/clusters/local/bootstrap/config-map.yaml",
 						"k8s/clusters/prod/bootstrap/config-map.yaml"
 					]))
-			)
-		] | length == 1
-	' "$workflow_file" >/dev/null ||
+	' ||
 		fail "Platform network-floor checkout is missing or mutable"
-	# The step may run only once the shared policies are checked out, so it reports on its own
-	# instead of being skipped by an unrelated earlier failure. Any other condition can skip it.
-	# shellcheck disable=SC2016
-	CONTRACT_IF="!cancelled() && steps.checkout-shared-policies.outcome == 'success'" yq eval -e '
-		[.jobs.admissibility.steps[] | select(
-			(.run // "") == "sh scripts/platform-network-floor.test.sh"
-			and (has("continue-on-error") | not)
-			and ((has("if") | not) or .if == strenv(CONTRACT_IF))
-		)] | length == 1
-	' "$workflow_file" >/dev/null ||
+	require_admissibility_runtime_step "$workflow_file" 'sh scripts/platform-network-floor.test.sh' ||
 		fail "Platform network-floor runtime step is missing or conditional"
-	# shellcheck disable=SC2016
-	yq eval -e '
-		[.jobs."validate-scaffold".steps[] | select(
-			(.run // "") == "sh scripts/platform-network-floor-contract.test.sh"
-			and ((has("if") or has("continue-on-error")) | not)
-		)] | length == 1
-	' "$workflow_file" >/dev/null ||
+	require_scaffold_contract_step "$workflow_file" 'sh scripts/platform-network-floor-contract.test.sh' ||
 		fail "Platform network-floor contract step is missing or conditional"
 
 	for needle in \
@@ -122,21 +96,9 @@ validate_contract() {
 	[ "$(grep -Ec '^check_failure_cause "' "$runtime_file")" -eq 2 ] ||
 		fail "failure-cause controls are not invoked exactly twice"
 
-	owned_ignore_block=$(awk '
-		/^\*\*Yours \(list these in `\.templatesyncignore`\):\*\*$/ { found = 1; next }
-		found && /^```gitignore$/ { inside = 1; next }
-		inside && /^```$/ { exit }
-		inside { print }
-	' "$reference_file")
-	for scaffold_path in \
+	require_owned_scaffold_paths "$reference_file" "$ignore_file" \
 		'scripts/platform-network-floor.test.sh' \
 		'scripts/platform-network-floor-contract.test.sh'
-	do
-		printf '%s\n' "$owned_ignore_block" | grep -Fxq -- "$scaffold_path" ||
-			fail "reference ignore example lacks: $scaffold_path"
-		grep -Fxq -- "$scaffold_path" "$ignore_file" ||
-			fail ".templatesyncignore lacks: $scaffold_path"
-	done
 
 	# shellcheck disable=SC2016
 	grep -Fq '`scripts/platform-network-floor*.test.sh`' "$reference_file" ||
@@ -160,41 +122,7 @@ mutations_run=0
 
 run_mutation() {
 	mutations_run=$((mutations_run + 1))
-	description=$1
-	workflow_mutation=$2
-	runtime_mutation=$3
-	reference_mutation=${4:-}
-	ignore_mutation=${5:-}
-
-	cp "$workflow" "$mutation_dir/workflow.yaml"
-	cp "$runtime" "$mutation_dir/runtime.sh"
-	cp "$reference" "$mutation_dir/REFERENCE.md"
-	cp "$template_sync_ignore" "$mutation_dir/templatesyncignore"
-
-	if [ -n "$workflow_mutation" ]; then
-		yq eval "$workflow_mutation" "$mutation_dir/workflow.yaml" > "$mutation_dir/mutant.yaml"
-		mv "$mutation_dir/mutant.yaml" "$mutation_dir/workflow.yaml"
-	fi
-	if [ -n "$runtime_mutation" ]; then
-		sed "$runtime_mutation" "$mutation_dir/runtime.sh" > "$mutation_dir/mutant.sh"
-		mv "$mutation_dir/mutant.sh" "$mutation_dir/runtime.sh"
-	fi
-	if [ -n "$reference_mutation" ]; then
-		sed "$reference_mutation" "$mutation_dir/REFERENCE.md" > "$mutation_dir/mutant.md"
-		mv "$mutation_dir/mutant.md" "$mutation_dir/REFERENCE.md"
-	fi
-	if [ -n "$ignore_mutation" ]; then
-		sed "$ignore_mutation" "$mutation_dir/templatesyncignore" > "$mutation_dir/mutant.ignore"
-		mv "$mutation_dir/mutant.ignore" "$mutation_dir/templatesyncignore"
-	fi
-
-	if (validate_contract \
-		"$mutation_dir/workflow.yaml" \
-		"$mutation_dir/runtime.sh" \
-		"$mutation_dir/REFERENCE.md" \
-		"$mutation_dir/templatesyncignore") >/dev/null 2>&1; then
-		fail "mutation passed: $description"
-	fi
+	require_scaffold_mutation_rejected "$@"
 }
 
 run_mutation "live network-floor invocation removed" \

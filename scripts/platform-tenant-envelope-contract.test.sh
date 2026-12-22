@@ -3,18 +3,16 @@
 set -eu
 
 script_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
-repo_root=$(dirname -- "$script_dir")
-workflow=$repo_root/.github/workflows/validate-scaffold.yaml
+repo_root=${script_dir%/*}
 runtime=$repo_root/scripts/platform-tenant-envelope.test.sh
+workflow=$repo_root/.github/workflows/validate-scaffold.yaml
 pod_security_runtime=$repo_root/scripts/pod-security-admission.test.sh
 rbac_runtime=$repo_root/scripts/tenant-rbac.test.sh
 reference=$repo_root/docs/REFERENCE.md
 template_sync_ignore=$repo_root/.templatesyncignore
 
-fail() {
-	echo "FAIL: $*" >&2
-	exit 1
-}
+# shellcheck source=scripts/scaffold-contract-helpers.sh
+. "$script_dir/scaffold-contract-helpers.sh"
 
 validate_contract() {
 	workflow_file=$1
@@ -28,14 +26,7 @@ validate_contract() {
 
 	# Keep these assertions separate: yq's boolean operator changes the input
 	# context of its right-hand expression, which can hide a missing job step.
-	# shellcheck disable=SC2016
-	yq eval -e '
-		[.jobs.admissibility.steps[]
-			| select(.with.repository == "devantler-tech/platform")
-			| select(
-				(.uses | test("^actions/checkout@[0-9a-f]{40}$"))
-				and .with.path == ".platform"
-				and .with."persist-credentials" == false
+	require_platform_checkout "$workflow_file" '
 				and ((.with."sparse-checkout" | split("\n") | join("|")) ==
 					"k8s/bases/infrastructure/cluster-policies|" +
 					"k8s/bases/infrastructure/resource-graph-definitions/tenant|" +
@@ -43,28 +34,11 @@ validate_contract() {
 					"k8s/bases/apps/tenants/ascoachingogvaner|" +
 					"k8s/clusters/local/bootstrap/config-map.yaml|" +
 					"k8s/clusters/prod/bootstrap/config-map.yaml|")
-			)
-		] | length == 1
-	' "$workflow_file" >/dev/null ||
+	' ||
 		fail "Platform tenant-envelope checkout is incomplete or mutable"
-	# The step may run only once the shared policies are checked out, so it reports on its own
-	# instead of being skipped by an unrelated earlier failure. Any other condition can skip it.
-	# shellcheck disable=SC2016
-	CONTRACT_IF="!cancelled() && steps.checkout-shared-policies.outcome == 'success'" yq eval -e '
-		[.jobs.admissibility.steps[] | select(
-			(.run // "") == "sh scripts/platform-tenant-envelope.test.sh"
-			and (has("continue-on-error") | not)
-			and ((has("if") | not) or .if == strenv(CONTRACT_IF))
-		)] | length == 1
-	' "$workflow_file" >/dev/null ||
+	require_admissibility_runtime_step "$workflow_file" 'sh scripts/platform-tenant-envelope.test.sh' ||
 		fail "Platform tenant-envelope runtime step is missing or conditional"
-	# shellcheck disable=SC2016
-	yq eval -e '
-		[.jobs."validate-scaffold".steps[] | select(
-			(.run // "") == "sh scripts/platform-tenant-envelope-contract.test.sh"
-			and ((has("if") or has("continue-on-error")) | not)
-		)] | length == 1
-	' "$workflow_file" >/dev/null ||
+	require_scaffold_contract_step "$workflow_file" 'sh scripts/platform-tenant-envelope-contract.test.sh' ||
 		fail "Platform tenant-envelope contract step is missing or conditional"
 
 	for needle in \
@@ -129,21 +103,9 @@ validate_contract() {
 	grep -Fq 'tenant-edit' "$rbac_file" ||
 		fail "tenant RBAC runtime no longer binds the tenant-edit ClusterRole"
 
-	owned_ignore_block=$(awk '
-		/^\*\*Yours \(list these in `\.templatesyncignore`\):\*\*$/ { found = 1; next }
-		found && /^```gitignore$/ { inside = 1; next }
-		inside && /^```$/ { exit }
-		inside { print }
-	' "$reference_file")
-	for scaffold_path in \
+	require_owned_scaffold_paths "$reference_file" "$ignore_file" \
 		'scripts/platform-tenant-envelope.test.sh' \
 		'scripts/platform-tenant-envelope-contract.test.sh'
-	do
-		printf '%s\n' "$owned_ignore_block" | grep -Fxq -- "$scaffold_path" ||
-			fail "reference ignore example lacks: $scaffold_path"
-		grep -Fxq -- "$scaffold_path" "$ignore_file" ||
-			fail ".templatesyncignore lacks: $scaffold_path"
-	done
 }
 
 if [ "${1:-}" = "--validate" ]; then
@@ -175,37 +137,12 @@ run_mutation() {
 	reference_mutation=${6:-}
 	ignore_mutation=${7:-}
 
-	cp "$workflow" "$mutation_dir/workflow.yaml"
-	cp "$runtime" "$mutation_dir/runtime.sh"
-	cp "$pod_security_runtime" "$mutation_dir/pod-security.sh"
-	cp "$rbac_runtime" "$mutation_dir/rbac.sh"
-	cp "$reference" "$mutation_dir/REFERENCE.md"
-	cp "$template_sync_ignore" "$mutation_dir/templatesyncignore"
-
-	if [ -n "$workflow_mutation" ]; then
-		yq eval "$workflow_mutation" "$mutation_dir/workflow.yaml" > "$mutation_dir/mutant.yaml"
-		mv "$mutation_dir/mutant.yaml" "$mutation_dir/workflow.yaml"
-	fi
-	if [ -n "$runtime_mutation" ]; then
-		sed "$runtime_mutation" "$mutation_dir/runtime.sh" > "$mutation_dir/mutant.sh"
-		mv "$mutation_dir/mutant.sh" "$mutation_dir/runtime.sh"
-	fi
-	if [ -n "$pod_security_mutation" ]; then
-		sed "$pod_security_mutation" "$mutation_dir/pod-security.sh" > "$mutation_dir/mutant.sh"
-		mv "$mutation_dir/mutant.sh" "$mutation_dir/pod-security.sh"
-	fi
-	if [ -n "$rbac_mutation" ]; then
-		sed "$rbac_mutation" "$mutation_dir/rbac.sh" > "$mutation_dir/mutant.sh"
-		mv "$mutation_dir/mutant.sh" "$mutation_dir/rbac.sh"
-	fi
-	if [ -n "$reference_mutation" ]; then
-		sed "$reference_mutation" "$mutation_dir/REFERENCE.md" > "$mutation_dir/mutant.md"
-		mv "$mutation_dir/mutant.md" "$mutation_dir/REFERENCE.md"
-	fi
-	if [ -n "$ignore_mutation" ]; then
-		sed "$ignore_mutation" "$mutation_dir/templatesyncignore" > "$mutation_dir/mutant.ignore"
-		mv "$mutation_dir/mutant.ignore" "$mutation_dir/templatesyncignore"
-	fi
+	copy_yaml_fixture "$workflow" "$mutation_dir/workflow.yaml" "$workflow_mutation"
+	copy_text_fixture "$runtime" "$mutation_dir/runtime.sh" "$runtime_mutation"
+	copy_text_fixture "$pod_security_runtime" "$mutation_dir/pod-security.sh" "$pod_security_mutation"
+	copy_text_fixture "$rbac_runtime" "$mutation_dir/rbac.sh" "$rbac_mutation"
+	copy_text_fixture "$reference" "$mutation_dir/REFERENCE.md" "$reference_mutation"
+	copy_text_fixture "$template_sync_ignore" "$mutation_dir/templatesyncignore" "$ignore_mutation"
 
 	if (validate_contract \
 		"$mutation_dir/workflow.yaml" \
