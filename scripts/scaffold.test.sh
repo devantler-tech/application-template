@@ -47,7 +47,7 @@ ignored() {
 
 # markers_in <file> — print every scaffold marker left in a file.
 markers_in() {
-	grep -nE '(#|<!--) (stack|tenancy|template|lint|image|manifests):(begin|end)| # (tenancy|template|lint|image|manifests)$' "$1" || true
+	grep -nE '(#|<!--) (stack|tenancy|template|lint|image|manifests|dependabot-(go|dotnet|svelte)):(begin|end)| # (tenancy|template|lint|image|manifests)$' "$1" || true
 }
 
 printf '# Project instructions\n\n@AGENTS.md\n' | cmp -s - "$repo_root/CLAUDE.md" ||
@@ -153,6 +153,16 @@ check_plain() {
 	true
 }
 
+check_dependabot_policy() {
+	config=$1/.github/dependabot.yml
+	ecosystem=$2
+	filter=".updates[] | select(.\"package-ecosystem\" == \"$ecosystem\")"
+	expected=$(yq eval -o=json "$filter | .directory = \"/\"" "$repo_root/.github/dependabot.yml")
+	actual=$(yq eval -o=json "$filter" "$config")
+	[ -n "$expected" ] && [ "$actual" = "$expected" ] ||
+		fail "$label: the $ecosystem policy must match the template and use the application root"
+}
+
 check_go() {
 	dir=$1
 	grep -qx 'module github.com/devantler-tech/demo-app' "$dir/go.mod" || fail "$label: go.mod was not renamed"
@@ -162,8 +172,7 @@ check_go() {
 		fail "$label: the depguard allowlist does not name the module"
 	yq eval -e '.jobs.stack.uses | test("^devantler-tech/\\.github/\\.github/workflows/validate-go-project\\.yaml@[0-9a-f]{40}$")' \
 		"$dir/.github/workflows/ci.yaml" >/dev/null || fail "$label: the Go job does not call the pinned shared validator"
-	yq eval -e '[.updates[] | select(."package-ecosystem" == "gomod")] | length == 1' \
-		"$dir/.github/dependabot.yml" >/dev/null || fail "$label: Go modules are not kept current"
+	check_dependabot_policy "$dir" gomod
 	grep -q '^- Go, ' "$dir/AGENTS.md" || fail "$label: AGENTS.md does not describe the Go stack"
 }
 
@@ -184,8 +193,7 @@ check_dotnet() {
 		grep -q '"DemoApp.dll"' "$dir/Dockerfile" || fail "$label: the Dockerfile runs the placeholder assembly"
 	fi
 	grep -qx 'bin/' "$dir/.gitignore" || fail "$label: .NET build output is not ignored"
-	yq eval -e '[.updates[] | select(."package-ecosystem" == "nuget")] | length == 1' \
-		"$dir/.github/dependabot.yml" >/dev/null || fail "$label: NuGet packages are not kept current"
+	check_dependabot_policy "$dir" nuget
 }
 
 check_svelte() {
@@ -200,8 +208,7 @@ check_svelte() {
 	grep -qx 'node_modules/' "$dir/.gitignore" || fail "$label: node_modules is not ignored"
 	yq eval -e '.jobs.stack.name == "SvelteKit"' "$dir/.github/workflows/ci.yaml" >/dev/null ||
 		fail "$label: ci.yaml does not run the SvelteKit job"
-	yq eval -e '[.updates[] | select(."package-ecosystem" == "npm")] | length == 1' \
-		"$dir/.github/dependabot.yml" >/dev/null || fail "$label: npm packages are not kept current"
+	check_dependabot_policy "$dir" npm
 	grep -q '^- TypeScript, SvelteKit' "$dir/AGENTS.md" || fail "$label: AGENTS.md does not describe the SvelteKit stack"
 }
 
