@@ -3,15 +3,13 @@
 set -eu
 
 script_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
-repo_root=$(dirname -- "$script_dir")
-workflow=$repo_root/.github/workflows/validate-scaffold.yaml
+repo_root=${script_dir%/*}
 runtime=$repo_root/scripts/pod-security-admission.test.sh
+workflow=$repo_root/.github/workflows/validate-scaffold.yaml
 reference=$repo_root/docs/REFERENCE.md
 
-fail() {
-	echo "FAIL: $*" >&2
-	exit 1
-}
+# shellcheck source=scripts/scaffold-contract-helpers.sh
+. "$script_dir/scaffold-contract-helpers.sh"
 
 validate_contract() {
 	workflow_file=$1
@@ -56,19 +54,9 @@ validate_contract() {
 			fail "Pod Security admission runtime lacks: $needle"
 	done
 
-	owned_ignore_block=$(awk '
-		/^\*\*Yours \(list these in `\.templatesyncignore`\):\*\*$/ { found = 1; next }
-		found && /^```gitignore$/ { inside = 1; next }
-		inside && /^```$/ { exit }
-		inside { print }
-	' "$reference_file")
-	for scaffold_path in \
+	require_owned_scaffold_paths "$reference_file" "" \
 		'scripts/pod-security-admission.test.sh' \
 		'scripts/pod-security-admission-contract.test.sh'
-	do
-		printf '%s\n' "$owned_ignore_block" | grep -Fxq -- "$scaffold_path" ||
-			fail "reference ignore example lacks: $scaffold_path"
-	done
 }
 
 if [ "${1:-}" = "--validate" ]; then
@@ -88,22 +76,9 @@ run_mutation() {
 	runtime_mutation=$3
 	reference_mutation=${4:-}
 
-	cp "$workflow" "$mutation_dir/workflow.yaml"
-	cp "$runtime" "$mutation_dir/runtime.sh"
-	cp "$reference" "$mutation_dir/REFERENCE.md"
-
-	if [ -n "$workflow_mutation" ]; then
-		yq eval "$workflow_mutation" "$mutation_dir/workflow.yaml" > "$mutation_dir/mutant.yaml"
-		mv "$mutation_dir/mutant.yaml" "$mutation_dir/workflow.yaml"
-	fi
-	if [ -n "$runtime_mutation" ]; then
-		sed "$runtime_mutation" "$mutation_dir/runtime.sh" > "$mutation_dir/mutant.sh"
-		mv "$mutation_dir/mutant.sh" "$mutation_dir/runtime.sh"
-	fi
-	if [ -n "$reference_mutation" ]; then
-		sed "$reference_mutation" "$mutation_dir/REFERENCE.md" > "$mutation_dir/mutant.md"
-		mv "$mutation_dir/mutant.md" "$mutation_dir/REFERENCE.md"
-	fi
+	copy_yaml_fixture "$workflow" "$mutation_dir/workflow.yaml" "$workflow_mutation"
+	copy_text_fixture "$runtime" "$mutation_dir/runtime.sh" "$runtime_mutation"
+	copy_text_fixture "$reference" "$mutation_dir/REFERENCE.md" "$reference_mutation"
 
 	if (validate_contract "$mutation_dir/workflow.yaml" "$mutation_dir/runtime.sh" "$mutation_dir/REFERENCE.md") \
 		>/dev/null 2>&1; then
