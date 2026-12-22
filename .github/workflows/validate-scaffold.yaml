@@ -73,11 +73,13 @@ jobs:
       # below already neutralises for the steady state.
       CRDS_CATALOG_REF: 1f22207301c45da9ee687f6bbf728da049e6c105
     steps:
-      - name: 🔒 Harden runner
+      - &audit-runner
+        name: 🔒 Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-      - name: 📥 Checkout
+      - &checkout-without-credentials
+        name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # read-only job; never pushes, so don't keep the token
@@ -497,14 +499,8 @@ jobs:
       KYVERNO_CLI_VERSION: v1.19.1
       KYVERNO_CLI_SHA256: b38228f367fc0fdc2b08f4c83ea50ac5f16c60ff8d62d76a66157c33c47b70ae
     steps:
-      - name: 🔒 Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-      - name: 📥 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *audit-runner
+      - *checkout-without-credentials
       - name: 📥 Checkout Platform contracts (live main — drift is the signal)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1063,14 +1059,8 @@ jobs:
       KIND_NODE_IMAGE: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
       POD_SECURITY_VERSION: v1.36
     steps:
-      - name: 🔒 Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-      - name: 📥 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *audit-runner
+      - *checkout-without-credentials
       - name: 📥 Checkout Platform tenant roles (live main — drift is the signal)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
