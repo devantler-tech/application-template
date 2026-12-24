@@ -28,7 +28,7 @@ jobs:
       - name: Validate concurrency queues before the compatibility rule
         run: bash scripts/validate-workflow-queues.sh
       - name: Require zero copy-paste findings
-        uses: devantler-tech/.github/.github/actions/require-zero-jscpd@178822b8e7b9ee7ab73eaa78e7a033695077a526 # Protected zero-duplication gate
+        uses: devantler-tech/.github/.github/actions/require-zero-jscpd@b9e8c0da7fe9b223b07fa1ec1a5d6263f5d9cc9e # Protected zero-duplication gate
       # Use a complete report to include any advisory findings in the verdict.
       - name: 🧹 MegaLinter
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
@@ -48,7 +48,7 @@ jobs:
 
       - name: Read the MegaLinter verdict
         id: report
-        uses: devantler-tech/.github/.github/actions/read-megalinter-verdict@178822b8e7b9ee7ab73eaa78e7a033695077a526 # v26.22.2
+        uses: devantler-tech/.github/.github/actions/read-megalinter-verdict@b9e8c0da7fe9b223b07fa1ec1a5d6263f5d9cc9e # v27.2.3
 
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
