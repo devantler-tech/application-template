@@ -83,11 +83,11 @@ To improve this upstream template, follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Create an application
 
-Creation is currently blocked until [#211](https://github.com/devantler-tech/application-template/issues/211)
-enables this repository as a GitHub template. Trying it locally and contributing still work.
-
-1. **Create the repository from this template.** This is an organization write, not local
-   setup; follow the repository-creation process of your organization.
+1. **Create the repository from this template.** On GitHub, choose **Use this template**, then
+   **Create a new repository**, and clone it. In the devantler-tech organization, open a pull
+   request that adds a `Repository` manifest to
+   [`deploy/repositories/`](https://github.com/devantler-tech/.github/tree/main/deploy/repositories)
+   instead, with this repository as its template.
 2. **Scaffold it.** In your new repository's checkout, run
    [`scripts/scaffold.sh`](scripts/scaffold.sh) once with your stack, and `--tenancy` if it will
    run on the platform:
