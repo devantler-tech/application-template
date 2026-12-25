@@ -72,6 +72,15 @@ jobs:
       # upstream, which is worse than the transient network dependency the cache
       # below already neutralises for the steady state.
       CRDS_CATALOG_REF: 1f22207301c45da9ee687f6bbf728da049e6c105
+      # Kubernetes' own API groups, and only those. The schema location below looks
+      # these up in the Kubernetes store and every other group in the CRDs-catalog, so
+      # each resource has exactly one address. With two locations kubeconform first
+      # asks the Kubernetes store for every custom resource, and it never caches the
+      # "not found" answer, so a full cache would still need the network. A group that
+      # is missing here is looked up in the catalog, not found, and fails the gate.
+      KUBERNETES_API_GROUPS: >-
+        "v1" "apps" "autoscaling" "batch" "networking.k8s.io" "policy"
+        "rbac.authorization.k8s.io"
     steps:
       - &prepare-workspace
         name: 📥 Prepare read-only workspace
@@ -358,15 +367,18 @@ jobs:
             "${network_run} |= sub(\"expect_network_denied\"; \"\")"
           assert_network_mutant_rejected "platform identity control removed" \
             "${network_run} |= sub(\"platform-user-info.yaml\"; \"\")"
-      - name: ♻️ Cache CRD schemas
-        # Persist the schemas kubeconform downloads from the catalog, keyed on the
-        # pinned ref. A cache hit makes the validate step network-free (no fetch at
-        # all), so a raw.githubusercontent.com blip can't flake the gate in steady
-        # state; only a cold cache or a ref bump re-fetches.
+      - name: ♻️ Cache schemas and validator
+        # Persist the schemas and the kubeconform download. The key covers everything
+        # that decides which files are needed: the validator, the catalog ref and the
+        # manifests. So a cache hit makes the validate step network-free, and a
+        # raw.githubusercontent.com blip can't flake the gate in steady state. A changed
+        # manifest starts from the last cache and downloads only what is new.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .kubeconform-cache
-          key: kubeconform-crds-${{ env.CRDS_CATALOG_REF }}
+          key: kubeconform-${{ env.KUBECONFORM_VERSION }}-${{ env.CRDS_CATALOG_REF }}-${{ hashFiles('deploy/**') }}
+          restore-keys: |
+            kubeconform-${{ env.KUBECONFORM_VERSION }}-${{ env.CRDS_CATALOG_REF }}-
       - name: 🧱 Build & schema-validate deploy/ manifests
         # kubectl (with embedded kustomize) is preinstalled on ubuntu-latest. Render
         # the manifests (a broken kustomization fails the render, not silently
@@ -386,11 +398,24 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .kubeconform-cache
-          # Download + checksum-verify the kubeconform binary (supply-chain integrity).
-          curl -fsSL --retry 3 --retry-all-errors -o kubeconform.tar.gz \
-            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
-          echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum -c -
-          tar -xzf kubeconform.tar.gz kubeconform
+          # Checksum-verify the kubeconform binary on every run, cached or downloaded
+          # (supply-chain integrity).
+          archive=.kubeconform-cache/kubeconform.tar.gz
+          verify_archive() { echo "${KUBECONFORM_SHA256}  ${archive}" | sha256sum -c -; }
+          verify_archive || {
+            curl -fsSL --retry 3 --retry-all-errors -o "${archive}" \
+              "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+            verify_archive
+          }
+          tar -xzf "${archive}" kubeconform
+          # One location that picks the store by API group. It has to end in `.json`,
+          # or kubeconform appends its own path to it.
+          cat > validate-schemas.sh <<SCRIPT
+          #!/usr/bin/env bash
+          exec ./kubeconform -strict -summary -verbose -cache "\$1" -schema-location \
+            'https://raw.githubusercontent.com/{{ if eq .Group ${KUBERNETES_API_GROUPS} }}yannh/kubernetes-json-schema/master/{{ .NormalizedKubernetesVersion }}-standalone{{ .StrictSuffix }}/{{ .ResourceKind }}{{ .KindSuffix }}{{ else }}datreeio/CRDs-catalog/${CRDS_CATALOG_REF}/{{ .Group }}/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}{{ end }}.json' \
+            "\$2"
+          SCRIPT
           # Render first (broken kustomization fails here), then schema-validate.
           kubectl kustomize deploy/ > rendered.yaml
           # Short retry absorbs a transient catalog blip while (re)populating the cache;
@@ -399,12 +424,7 @@ jobs:
           # summary regardless of which stream a future version prints it on.
           ok=
           for attempt in 1 2 3; do
-            if ./kubeconform \
-                -strict -summary -verbose \
-                -cache .kubeconform-cache \
-                -schema-location default \
-                -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRDS_CATALOG_REF}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
-                rendered.yaml 2>&1 | tee kubeconform.out; then
+            if bash validate-schemas.sh .kubeconform-cache rendered.yaml 2>&1 | tee kubeconform.out; then
               ok=1
               break
             fi
@@ -419,6 +439,46 @@ jobs:
             echo "::error::a resource was skipped — its CRD schema did not resolve; pin a catalog ref that carries it or fix the kind"
             exit 1
           }
+      - name: 🧪 Prove the schema gate works offline and still refuses
+        # Runs the same validation with every download refused, so the step above can't
+        # come to depend on the network again without failing here. The refusals run on
+        # the filled cache too: each must fail for its own reason, not for a lost download.
+        run: |
+          set -euo pipefail
+          # Port 9 answers nothing, so a proxy there refuses every request.
+          offline() { HTTPS_PROXY=http://127.0.0.1:9 bash validate-schemas.sh "$@" 2>&1; }
+          expect_refused() {
+            description=$1 reason=$2
+            shift 2
+            if output=$("$@"); then
+              echo "::error::schema gate accepted ${description}"
+              exit 1
+            fi
+            grep -Fq -- "${reason}" <<<"${output}" || {
+              printf '%s\n' "${output}"
+              echo "::error::schema gate refused ${description}, but not with '${reason}'"
+              exit 1
+            }
+            echo "refused ${description}"
+          }
+          offline .kubeconform-cache rendered.yaml || {
+            echo "::error::a filled cache still needs the network"
+            exit 1
+          }
+          # Without this control, an ignored proxy would make the check above prove nothing.
+          mkdir empty-cache
+          expect_refused "an empty cache without network" "failed downloading schema" \
+            offline empty-cache rendered.yaml
+          yq 'select(.kind == "HTTPRoute") | .spec.hostnamez = []' rendered.yaml > wrong-custom.yaml
+          expect_refused "a wrong field in a custom resource" "hostnamez" \
+            offline .kubeconform-cache wrong-custom.yaml
+          yq 'select(.kind == "Service") | .spec.portz = []' rendered.yaml > wrong-built-in.yaml
+          expect_refused "a wrong field in a built-in resource" "portz" \
+            offline .kubeconform-cache wrong-built-in.yaml
+          # Only this one asks the network. A lost download refuses it as well.
+          yq 'select(.kind == "HTTPRoute") | .kind = "NoSuchRoute"' rendered.yaml > no-schema.yaml
+          expect_refused "a resource without a schema" "NoSuchRoute" \
+            bash validate-schemas.sh .kubeconform-cache no-schema.yaml
       - name: 🧱 Validate onboarding (rename-placeholders.sh)
         # Run the onboarding script end-to-end against a throwaway copy and assert
         # the rename is correct (the build step above only ever sees the UNrenamed
