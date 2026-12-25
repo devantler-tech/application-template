@@ -931,6 +931,7 @@ jobs:
           expected=$(yq eval 'select(. != null)
             | .spec.template.spec.topologySpreadConstraints | sort_keys(..)' \
             spread-deployment.yaml)
+          # shellcheck disable=SC2016 # $app is a yq variable, not a shell one.
           actual=$(yq eval '
             .spec.template.metadata.labels."app.kubernetes.io/name" as $app
             | .spec.template.spec.topologySpreadConstraints
