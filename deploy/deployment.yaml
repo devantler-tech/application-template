@@ -63,10 +63,9 @@ spec:
       # drain-safe: without this, both replicas can land on one node and defeat
       # the `maxUnavailable: 1` PDB. A single replica satisfies it trivially.
       #
-      # ⚠️ The platform's `spread-pods` ClusterPolicy would inject an equivalent
-      # constraint — but its mutation uses Kyverno's add-if-not-present anchor
-      # (`+(topologySpreadConstraints)`), so authoring one here means the
-      # platform's version is skipped entirely and this block is what runs.
+      # ⚠️ The platform's `spread-pods` policy adds an equivalent constraint only
+      # to a workload that has none, so authoring one here means the platform's
+      # version is skipped entirely and this block is what runs.
       # Keep it in lockstep with the platform's; `matchLabelKeys` in particular
       # is load-bearing, not optional (see below). The `Platform Admissibility`
       # CI job asserts the two still agree.
