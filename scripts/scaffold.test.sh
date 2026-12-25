@@ -97,6 +97,13 @@ check_common() {
 	done
 	grep -qx 'EXTENDS: .github/mega-linter.base.yml' "$dir/.mega-linter.yml" ||
 		fail "$label: .mega-linter.yml does not extend the shared base"
+	# MegaLinter's own default skips every YAML file, so copied workflow steps go unseen.
+	yq eval -e '
+		.threshold == 0
+		and ([.ignore[] | select(test("[.]ya?ml$") and (test("^[*][*]/deploy/") | not))] | length == 0)
+		and ([.ignore[] | select(test("[.]github|workflows"))] | length == 0)
+	' "$dir/.jscpd.json" >/dev/null ||
+		fail "$label: .jscpd.json is missing or leaves workflows out of the copy-paste check"
 	# Go is linted by the shared Go validator; every other stack calls the shared lint job.
 	if [ "$stack" = go ]; then
 		yq eval -e '.jobs | has("lint") | not' "$dir/.github/workflows/ci.yaml" >/dev/null ||

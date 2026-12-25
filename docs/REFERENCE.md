@@ -131,6 +131,7 @@ AGENTS.md
 .github/workflows/ci.yaml
 .github/dependabot.yml
 .mega-linter.yml
+.jscpd.json
 .github/codeql/codeql-config.yml
 .releaserc
 .gitignore

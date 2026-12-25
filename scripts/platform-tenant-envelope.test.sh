@@ -137,22 +137,16 @@ validate_publish_workflow() {
 		and .jobs.publish.permissions.contents == "read"
 		and .jobs.publish.permissions.packages == "write"
 		and .jobs.publish.permissions."id-token" == "write"
-		and (.jobs.publish.steps | length) == 3
-		and (.jobs.publish.steps[0] | keys | sort | join(",")) == "name,uses,with"
-		and (.jobs.publish.steps[0].uses | test("^step-security/harden-runner@[0-9a-f]{40}$"))
-		and (.jobs.publish.steps[0].with | length) == 1
-		and .jobs.publish.steps[0].with."egress-policy" == "audit"
-		and (.jobs.publish.steps[1] | keys | sort | join(",")) == "name,uses,with"
-		and (.jobs.publish.steps[1].uses | test("^actions/checkout@[0-9a-f]{40}$"))
-		and (.jobs.publish.steps[1].with | length) == 1
-		and .jobs.publish.steps[1].with."persist-credentials" == false
-		and (.jobs.publish.steps[2] | keys | sort | join(",")) == "id,name,uses,with"
-		and .jobs.publish.steps[2].id == "publish"
-		and (.jobs.publish.steps[2].uses | test("^devantler-tech/[.]github/actions/publish-app@[0-9a-f]{40}$"))
-		and (.jobs.publish.steps[2].with | keys | sort | join(",")) == "app-manifest,app-name,mode"
-		and .jobs.publish.steps[2].with.mode == strenv(publish_mode_choice)
-		and .jobs.publish.steps[2].with."app-name" == strenv(publish_name_choice)
-		and .jobs.publish.steps[2].with."app-manifest" == strenv(publish_manifest_choice)
+		and (.jobs.publish.steps | length) == 2
+		and (.jobs.publish.steps[0] | keys | sort | join(",")) == "name,uses"
+		and (.jobs.publish.steps[0].uses | test("^devantler-tech/[.]github/actions/prepare-read-only-workspace@[0-9a-f]{40}$"))
+		and (.jobs.publish.steps[1] | keys | sort | join(",")) == "id,name,uses,with"
+		and .jobs.publish.steps[1].id == "publish"
+		and (.jobs.publish.steps[1].uses | test("^devantler-tech/[.]github/actions/publish-app@[0-9a-f]{40}$"))
+		and (.jobs.publish.steps[1].with | keys | sort | join(",")) == "app-manifest,app-name,mode"
+		and .jobs.publish.steps[1].with.mode == strenv(publish_mode_choice)
+		and .jobs.publish.steps[1].with."app-name" == strenv(publish_name_choice)
+		and .jobs.publish.steps[1].with."app-manifest" == strenv(publish_manifest_choice)
 	' "$workflow_file" >/dev/null ||
 		fail "tenant publish workflow no longer has the minimal own-release signing frame"
 	# This exercises the decoded matcher with a fixed sample release, without
@@ -925,17 +919,23 @@ run_publish_mutation "tenant-only guard removed" 'del(.jobs.publish.if)'
 run_publish_mutation "package publication permission removed" 'del(.jobs.publish.permissions.packages)'
 run_publish_mutation "OIDC signing permission removed" 'del(.jobs.publish.permissions."id-token")'
 run_publish_mutation "producer action unpinned" \
-	'.jobs.publish.steps[2].uses = "devantler-tech/.github/actions/publish-app@main"'
+	'.jobs.publish.steps[1].uses = "devantler-tech/.github/actions/publish-app@main"'
 run_publish_mutation "producer action changed" \
-	'.jobs.publish.steps[2].uses = "devantler-tech/.github/actions/other@47f0d9b632581a613963a2d25c243713f24c32a0"'
+	'.jobs.publish.steps[1].uses = "devantler-tech/.github/actions/other@47f0d9b632581a613963a2d25c243713f24c32a0"'
 run_publish_mutation "application identity hard-coded" \
-	'.jobs.publish.steps[2].with."app-name" = "app"'
+	'.jobs.publish.steps[1].with."app-name" = "app"'
 run_publish_mutation "publication mode fixed to manifests" \
-	'.jobs.publish.steps[2].with.mode = "manifests"'
+	'.jobs.publish.steps[1].with.mode = "manifests"'
 run_publish_mutation "publication mode left to the action default" \
-	'del(.jobs.publish.steps[2].with.mode)'
-run_publish_mutation "checkout keeps its credentials" \
-	'.jobs.publish.steps[1].with."persist-credentials" = true'
+	'del(.jobs.publish.steps[1].with.mode)'
+run_publish_mutation "unaudited checkout with credentials replaces the shared step" \
+	'.jobs.publish.steps[0] = {"name": "Checkout", "uses": "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"}'
+run_publish_mutation "shared workspace step unpinned" \
+	'.jobs.publish.steps[0].uses = "devantler-tech/.github/actions/prepare-read-only-workspace@main"'
+run_publish_mutation "shared workspace step given an input" \
+	'.jobs.publish.steps[0].with."persist-credentials" = true'
+run_publish_mutation "shared workspace step moved after publication" \
+	'.jobs.publish.steps |= [.[1], .[0]]'
 run_publish_mutation "shared and own publisher combined" \
 	'.jobs.publish.uses = "devantler-tech/.github/.github/workflows/publish-app.yaml@af042c540ce8db4d64add98c34b5c57691e0e812"'
 run_publish_mutation "publisher authority widened" \

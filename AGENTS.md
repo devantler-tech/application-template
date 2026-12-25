@@ -129,7 +129,7 @@ expose its contents publicly.
 `CLAUDE.md`, `zizmor.yml` and, for a platform tenant, `cd.yaml` and `renovate.json` come from
 [application-template](https://github.com/devantler-tech/application-template)
 and are kept in sync — propose changes to them upstream, not here. To diverge, change your
-overlay (`.mega-linter.yml`, `.github/codeql/codeql-config.yml`) instead.
+overlay (`.mega-linter.yml`, `.jscpd.json`, `.github/codeql/codeql-config.yml`) instead.
 
 **Task menu** (conservative; ≤1 item per run): triage issues/PRs; dependency &
 security hygiene; keep CI green; confident low-risk fixes; merge the template-sync
