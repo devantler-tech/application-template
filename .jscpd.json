@@ -9,6 +9,7 @@
     "**/*cache*/**",
     "**/deploy/**/*.yaml",
     "**/deploy/**/*.yml",
+    "**/pnpm-lock.yaml",
     "**/*.json",
     "**/*.md",
     "**/*.html",
