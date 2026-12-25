@@ -36,6 +36,7 @@ LICENSE
 
 # --- The application's overlays on shared configuration ---
 .mega-linter.yml
+.jscpd.json
 .github/codeql/codeql-config.yml
 
 # --- The tenant's own application ---

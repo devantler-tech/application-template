@@ -28,12 +28,12 @@ validate_contract() {
 	# A manifests-only tenant (scaffold stack `manifests`) has no image: its delivery job
 	# renders deploy/ and builds nothing.
 	if [ "$manifests_only" -eq 1 ]; then
-		delivery_steps=3
-		render_index=2
+		delivery_steps=2
+		render_index=1
 		image_builds=0
 	else
-		delivery_steps=4
-		render_index=3
+		delivery_steps=3
+		render_index=2
 		image_builds=1
 	fi
 
@@ -79,24 +79,21 @@ validate_contract() {
 	assert_ci "delivery job must not reference repository secrets" '
 		(.jobs."delivery-inputs" | to_json | contains("secrets") | not)
 	'
-	assert_ci "runner-hardening step must have only audited keys" '
-		((.jobs."delivery-inputs".steps[0] | keys | sort | join(",")) == "name,uses,with")
-		and ((.jobs."delivery-inputs".steps[0].with | keys | sort | join(",")) == "egress-policy")
-		and (.jobs."delivery-inputs".steps[0].uses | test("^step-security/harden-runner@[0-9a-f]{40}$"))
-		and (.jobs."delivery-inputs".steps[0].with."egress-policy" == "audit")
+	# The shared action audits the runner and then checks out without keeping credentials.
+	# It takes no inputs, so any key beyond these would be an unreviewed change.
+	assert_ci "first step must be the pinned shared workspace action" '
+		((.jobs."delivery-inputs".steps[0] | keys | sort | join(",")) == "name,uses")
+		and (.jobs."delivery-inputs".steps[0].uses | test("^devantler-tech/\\.github/actions/prepare-read-only-workspace@[0-9a-f]{40}$"))
 	'
-	assert_ci "checkout step must have only audited keys" '
-		((.jobs."delivery-inputs".steps[1] | keys | sort | join(",")) == "name,uses,with")
-		and ((.jobs."delivery-inputs".steps[1].with | keys | sort | join(",")) == "persist-credentials")
-		and (.jobs."delivery-inputs".steps[1].uses | test("^actions/checkout@[0-9a-f]{40}$"))
-		and (.jobs."delivery-inputs".steps[1].with."persist-credentials" == false)
+	assert_ci "delivery job must use no other action" '
+		[.jobs."delivery-inputs".steps[] | select(has("uses"))] | length == 1
 	'
 	if [ "$manifests_only" -eq 0 ]; then
 		assert_ci "image-build step must have only audited keys" '
-		((.jobs."delivery-inputs".steps[2] | keys | sort | join(",")) == "name,run,shell,working-directory")
-		and (.jobs."delivery-inputs".steps[2].run == "docker build --tag tenant-delivery-check .")
-		and (.jobs."delivery-inputs".steps[2].shell == "bash")
-		and (.jobs."delivery-inputs".steps[2]."working-directory" == ".")
+		((.jobs."delivery-inputs".steps[1] | keys | sort | join(",")) == "name,run,shell,working-directory")
+		and (.jobs."delivery-inputs".steps[1].run == "docker build --tag tenant-delivery-check .")
+		and (.jobs."delivery-inputs".steps[1].shell == "bash")
+		and (.jobs."delivery-inputs".steps[1]."working-directory" == ".")
 		'
 	fi
 	assert_ci "manifest-render step must have only audited keys" "
@@ -113,23 +110,6 @@ validate_contract() {
 		[.jobs."delivery-inputs".steps[]
 		| select(has("if") or has("continue-on-error"))]
 		| length == 0
-	'
-	assert_ci "runner hardening must stay pinned" '
-		[.jobs."delivery-inputs".steps[] | select(
-			(.uses | test("^step-security/harden-runner@[0-9a-f]{40}$"))
-			and .with."egress-policy" == "audit"
-		)] | length == 1
-	'
-	assert_ci "delivery job must have exactly one checkout" '
-		[.jobs."delivery-inputs".steps[] | select(
-			(.uses // "") | test("^actions/checkout@")
-		)] | length == 1
-	'
-	assert_ci "checkout must stay pinned and credential-free" '
-		[.jobs."delivery-inputs".steps[] | select(
-			(.uses | test("^actions/checkout@[0-9a-f]{40}$"))
-			and .with."persist-credentials" == false
-		)] | length == 1
 	'
 	assert_ci "tenant image build is missing, or present without an image" '
 		[.jobs."delivery-inputs".steps[] | select(
@@ -332,30 +312,45 @@ run_mutation "container build removed" \
 	'del(.jobs."delivery-inputs".steps[] | select((.run // "") == "docker build --tag tenant-delivery-check ."))'
 run_mutation "manifest render removed" \
 	'del(.jobs."delivery-inputs".steps[] | select((.run // "") == "kubectl kustomize deploy/ >/dev/null"))'
-run_mutation "checkout credentials retained" \
-	'.jobs."delivery-inputs".steps[] |= (select(.uses | test("^actions/checkout@[0-9a-f]{40}$")).with."persist-credentials" = true)'
+run_mutation "shared workspace step removed" \
+	'del(.jobs."delivery-inputs".steps[0])'
+run_mutation "shared workspace step unpinned" \
+	'.jobs."delivery-inputs".steps[0].uses = "devantler-tech/.github/actions/prepare-read-only-workspace@main"' '' '' '' '' '' \
+	'first step must be the pinned shared workspace action'
+run_mutation "shared workspace step replaced by another shared action" \
+	'.jobs."delivery-inputs".steps[0].uses = "devantler-tech/.github/actions/other@0123456789abcdef0123456789abcdef01234567"' '' '' '' '' '' \
+	'first step must be the pinned shared workspace action'
+run_mutation "shared workspace step taken from another owner" \
+	'.jobs."delivery-inputs".steps[0].uses = "example/.github/actions/prepare-read-only-workspace@0123456789abcdef0123456789abcdef01234567"' '' '' '' '' '' \
+	'first step must be the pinned shared workspace action'
+run_mutation "unaudited checkout with credentials replaces the shared step" \
+	'.jobs."delivery-inputs".steps[0] = {"name": "Checkout", "uses": "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"}' '' '' '' '' '' \
+	'first step must be the pinned shared workspace action'
+run_mutation "shared workspace step moved after tenant code" \
+	'.jobs."delivery-inputs".steps |= [.[1], .[0], .[2]]' '' '' '' '' '' \
+	'first step must be the pinned shared workspace action'
 run_mutation "second mutable checkout added" \
 	'.jobs."delivery-inputs".steps += [{"name": "Unsafe checkout", "uses": "actions/checkout@main"}]'
-run_mutation "checkout moved before runner hardening" \
-	'.jobs."delivery-inputs".steps[0] = {"name": "Checkout first", "uses": "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0", "with": {"persist-credentials": false}} |
-	 .jobs."delivery-inputs".steps[1] = {"name": "Harden too late", "uses": "step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920", "with": {"egress-policy": "audit"}}'
+run_mutation "second checkout replaces the image build" \
+	'.jobs."delivery-inputs".steps[1] = {"name": "Second checkout", "uses": "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"}' '' '' '' '' '' \
+	'delivery job must use no other action'
 run_mutation "extra action added" \
 	'.jobs."delivery-inputs".steps += [{"name": "Extra action", "uses": "example/action@0123456789abcdef0123456789abcdef01234567"}]'
 # shellcheck disable=SC2016
 run_mutation "secret environment added" \
-	'.jobs."delivery-inputs".steps[2].env.TOKEN = "${{ secrets.GITHUB_TOKEN }}"'
+	'.jobs."delivery-inputs".steps[1].env.TOKEN = "${{ secrets.GITHUB_TOKEN }}"'
 # shellcheck disable=SC2016
 run_mutation "secret action input added" \
-	'.jobs."delivery-inputs".steps[1].with.token = "${{ secrets.GITHUB_TOKEN }}"'
+	'.jobs."delivery-inputs".steps[0].with.token = "${{ secrets.GITHUB_TOKEN }}"'
 # shellcheck disable=SC2016
 run_mutation "bracket secret action input added" \
-	'.jobs."delivery-inputs".steps[1].with.token = "${{ secrets['\''GITHUB_TOKEN'\''] }}"'
+	'.jobs."delivery-inputs".steps[0].with.token = "${{ secrets['\''GITHUB_TOKEN'\''] }}"'
 run_mutation "delivery job no-op shell default added" \
 	'.jobs."delivery-inputs".defaults.run.shell = "echo {0}"'
 run_mutation "image build shell replaced with no-op" \
-	'.jobs."delivery-inputs".steps[2].shell = "echo {0}"'
+	'.jobs."delivery-inputs".steps[1].shell = "echo {0}"'
 run_mutation "manifest render redirected to decoy" \
-	'.jobs."delivery-inputs".steps[3]."working-directory" = "fixtures/valid"'
+	'.jobs."delivery-inputs".steps[2]."working-directory" = "fixtures/valid"'
 run_mutation "job permissions broadened" \
 	'.jobs."delivery-inputs".permissions.packages = "write"'
 run_mutation "delivery dependency removed from aggregate" \

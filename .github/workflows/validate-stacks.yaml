@@ -29,14 +29,8 @@ jobs:
       matrix:
         stack: [go, dotnet, svelte, none, manifests]
     steps:
-      - name: 🔒 Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-      - name: 📥 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: 📥 Prepare read-only workspace
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@b9e8c0da7fe9b223b07fa1ec1a5d6263f5d9cc9e # v27.2.3
       - name: 🧩 Scaffold
         env:
           STACK: ${{ matrix.stack }}
@@ -151,11 +145,8 @@ jobs:
         with:
           check-workflow-startup: "true"
           job-results: ${{ join(needs.*.result, ' ') }}
-      - name: Reject incomplete stack jobs
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
-        run: exit 1
-        shell: bash
-      - name: Require workflow startup evidence
-        if: ${{ steps.checks.outputs.startup-clear != 'true' }}
+      # The aggregator tolerates a skipped job and may lack startup evidence; neither may pass.
+      - name: Require passing stacks and workflow startup evidence
+        if: ${{ needs.stack.result != 'success' || steps.checks.outputs.startup-clear != 'true' }}
         run: exit 1
         shell: bash

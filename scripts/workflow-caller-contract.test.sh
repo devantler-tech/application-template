@@ -127,7 +127,7 @@ run_mutation() {
 }
 
 run_mutation 'publish caller SHA pin removed' cd \
-	'.jobs.publish.steps[2].uses = "devantler-tech/.github/actions/publish-app@main"'
+	'.jobs.publish.steps[1].uses = "devantler-tech/.github/actions/publish-app@main"'
 run_mutation 'legacy publisher restored' cd \
 	'.jobs.publish = {"name": "Publish", "uses": "devantler-tech/actions/.github/workflows/publish-app.yaml@ea4df9004d4ab43b6c9af5b0c5f55712f7211328", "with": {"app-name": "x"}}'
 run_mutation 'shared publisher restored' cd \

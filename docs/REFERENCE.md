@@ -121,6 +121,11 @@ never re-synced, so a tenant still carrying these from an older sync can delete 
 | `scripts/platform-vpa-floor*.test.sh` | Uses Kyverno to evaluate Platform's Deployment GeneratingPolicy and keeps the scaffold's initial CPU request at or above the generated VPA floor, with mutation coverage |
 | `scripts/validate-workflow-queues.test.sh` | Exercises `scripts/validate-workflow-queues.sh` on valid and invalid publication queues, checks that the scaffold matrix and the tenancy CI job run it before actionlint's narrow queue rule, and replays the template's release-queue receipts. The validator itself stays template-owned and syncs, because the shared `lint.yaml` and tenant CI run it |
 
+**Copy-paste check:** `.jscpd.json` makes MegaLinter look for copied steps in workflow files too. An
+application scaffolded with it starts clean. By default, template sync leaves it out of an older
+application, because copies in that application's own workflows would fail its lint. Remove those
+copies first, then copy the file from the template.
+
 **Yours (list these in `.templatesyncignore`):**
 
 ```gitignore
@@ -131,6 +136,7 @@ AGENTS.md
 .github/workflows/ci.yaml
 .github/dependabot.yml
 .mega-linter.yml
+.jscpd.json
 .github/codeql/codeql-config.yml
 .releaserc
 .gitignore

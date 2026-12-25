@@ -64,6 +64,26 @@ for path in $template_only; do
 		fail ".templatesyncignore does not list $path, so template-sync would bring it back"
 done
 
+# What the copy-paste check may skip: generated files, documents, images and deploy/,
+# whose overlays repeat by design.
+copy_paste_ignores='**/node_modules/**
+**/.git/**
+**/report/**
+**/megalinter-reports/**
+**/*cache*/**
+**/deploy/**/*.yaml
+**/deploy/**/*.yml
+**/pnpm-lock.yaml
+**/*.json
+**/*.md
+**/*.html
+**/*.xml
+**/*.jpg
+**/*.png
+**/*.svg
+**/*.zip
+**/*.bin'
+
 check_common() {
 	dir=$1
 	cmp -s "$repo_root/CLAUDE.md" "$dir/CLAUDE.md" ||
@@ -97,6 +117,14 @@ check_common() {
 	done
 	grep -qx 'EXTENDS: .github/mega-linter.base.yml' "$dir/.mega-linter.yml" ||
 		fail "$label: .mega-linter.yml does not extend the shared base"
+	# MegaLinter's own default skips every YAML file, so copied workflow steps go unseen.
+	# Pin the settings whole: a wider ignore or another option could hide workflows again.
+	yq eval -e '
+		(keys | sort | join(",")) == "ignore,reporters,threshold"
+		and .threshold == 0
+	' "$dir/.jscpd.json" >/dev/null &&
+		[ "$(yq eval -r '.ignore[]' "$dir/.jscpd.json")" = "$copy_paste_ignores" ] ||
+		fail "$label: .jscpd.json is missing or may leave workflows out of the copy-paste check"
 	# Go is linted by the shared Go validator; every other stack calls the shared lint job.
 	if [ "$stack" = go ]; then
 		yq eval -e '.jobs | has("lint") | not' "$dir/.github/workflows/ci.yaml" >/dev/null ||
