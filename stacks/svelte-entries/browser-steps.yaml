@@ -1,14 +1,14 @@
-      - name: 🧪 Test registrations in a browser
-        env:
-          REGISTRATIONS_DB_PASSWORD: registration-fixture
-          PGHOST: 127.0.0.1
-          PGPORT: "55432"
-          PGUSER: registrations
-          PGDATABASE: registrations
-          TEAM_ACCESS_KEY: "1234567890123456789012345678901234567890123"
-        run: |
-          set -eu
-          export PGPASSWORD="${REGISTRATIONS_DB_PASSWORD}"
-          docker compose up -d --wait db
-          npm exec -- playwright install --with-deps chromium
-          npm run test:browser
+- name: 🧪 Test registrations in a browser
+  env:
+    REGISTRATIONS_DB_PASSWORD: registration-fixture
+    PGHOST: 127.0.0.1
+    PGPORT: "55432"
+    PGUSER: registrations
+    PGDATABASE: registrations
+    TEAM_ACCESS_KEY: "1234567890123456789012345678901234567890123"
+  run: |
+    set -eu
+    export PGPASSWORD="${REGISTRATIONS_DB_PASSWORD}"
+    docker compose up -d --wait db
+    npm exec -- playwright install --with-deps chromium
+    npm run test:browser

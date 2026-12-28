@@ -9,7 +9,9 @@ export const load: PageServerLoad = async ({ cookies, setHeaders }) => {
 	await requireTeam(cookies);
 	const entries = await listEntries();
 	return {
-		entries: entries.map(({ name, email, created_at }) => ({ name, email, received: created_at.toISOString() }))
+		entries: entries.map(({ submission_id, name, email, created_at }) => ({
+			id: submission_id, name, email, received: created_at.toISOString()
+		}))
 	};
 };
 

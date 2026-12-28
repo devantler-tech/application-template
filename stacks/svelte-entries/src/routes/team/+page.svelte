@@ -16,7 +16,7 @@
 				<tr><th scope="col">Name</th><th scope="col">Email address</th><th scope="col">Received (UTC)</th></tr>
 			</thead>
 			<tbody>
-				{#each data.entries as entry}
+				{#each data.entries as entry (entry.id)}
 					<tr><td>{entry.name}</td><td>{entry.email}</td><td><time datetime={entry.received}>{entry.received.slice(0, 10)}</time></td></tr>
 				{/each}
 			</tbody>

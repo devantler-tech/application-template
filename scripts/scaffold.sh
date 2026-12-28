@@ -220,7 +220,7 @@ else
 
 	# The stack's CI job is everything after `jobs:` in its ci-job.yaml.
 	awk 'found { print } /^jobs:$/ { found = 1 }' "stacks/$package_stack/.github/workflows/ci-job.yaml" >"$work/job.yaml"
-	[ "$stack" != svelte-entries ] || cat "$source_dir/browser-steps.yaml" >>"$work/job.yaml"
+	[ "$stack" != svelte-entries ] || sed 's/^/      /' "$source_dir/browser-steps.yaml" >>"$work/job.yaml"
 	replace stack "$ci" "$work/job.yaml"
 	# Insert the fragment body under the existing Stack heading.
 	tail -n +3 "$source_dir/AGENTS.fragment.md" >"$work/agents-stack.md"
@@ -307,7 +307,8 @@ EOF
 			drop manifests "$file"
 		done
 		if [ "$stack" = svelte-entries ]; then
-			replace registrations deploy/deployment.yaml "$source_dir/registration-env.yaml"
+			sed 's/^/            /' "$source_dir/registration-env.yaml" >"$work/registration-env.yaml"
+			replace registrations deploy/deployment.yaml "$work/registration-env.yaml"
 		elif [ -f deploy/deployment.yaml ]; then
 			drop registrations deploy/deployment.yaml
 		fi

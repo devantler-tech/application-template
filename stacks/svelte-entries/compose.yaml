@@ -10,7 +10,15 @@ services:
     volumes:
       - registration-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "registrations", "-d", "registrations"]
+      test:
+        - CMD
+        - pg_isready
+        - "-h"
+        - 127.0.0.1
+        - "-U"
+        - registrations
+        - "-d"
+        - registrations
       interval: 2s
       timeout: 2s
       retries: 20

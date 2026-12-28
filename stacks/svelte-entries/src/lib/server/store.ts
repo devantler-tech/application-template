@@ -1,7 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { Pool } from 'pg';
 
-type Entry = { name: string; email: string; created_at: Date };
+type Entry = { submission_id: string; name: string; email: string; created_at: Date };
 
 const migrations = [{
 	version: 1,
@@ -80,7 +80,7 @@ export async function insertEntry(submission: string, name: string, email: strin
 export async function listEntries() {
 	await deleteExpiredEntries();
 	const { rows } = await database().query<Entry>(
-		`SELECT name, email, created_at FROM registration_entries
+		`SELECT submission_id, name, email, created_at FROM registration_entries
 		 WHERE created_at >= now() - make_interval(days => $1::integer)
 		 ORDER BY created_at DESC, submission_id`,
 		[retentionDays()]
