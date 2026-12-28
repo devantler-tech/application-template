@@ -188,7 +188,7 @@ copy_stack_files() (
 	# Fragments are merged into their owning files below; local build output stays behind.
 	(cd "$source_dir" && find . -type f) | while IFS= read -r file; do
 		case $file in
-		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | ./contact-env.yaml | \
+		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | \
 			*/bin/* | */obj/* | */TestResults/* | */node_modules/* | */.svelte-kit/* | ./build/* | \
 			./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
 			continue
@@ -324,37 +324,23 @@ EOF
 		if [ "$stack" = svelte-entries ]; then
 			sed 's/^/            /' "$source_dir/registration-env.yaml" >"$work/registration-env.yaml"
 			replace registrations deploy/deployment.yaml "$work/registration-env.yaml"
-		elif [ "$stack" = svelte-site-form ]; then
-			sed 's/^/            /' "$source_dir/contact-env.yaml" >"$work/contact-env.yaml"
-			replace registrations deploy/deployment.yaml "$work/contact-env.yaml"
 		elif [ -f deploy/deployment.yaml ]; then
 			drop registrations deploy/deployment.yaml
 		fi
-		# A website of finished files needs no database and no secrets.
+		# A website of finished files needs no database and no secrets, and a form sends its mail without a password.
 		backing=keep
-		if [ "$stack" = svelte-site ]; then
+		case $stack in
+		svelte-site | svelte-site-form)
 			backing=drop
 			rm deploy/cluster.yaml deploy/secretstore.yaml deploy/externalsecret.yaml
-		elif [ "$stack" = svelte-site-form ]; then
-			# The form needs the sign-in for its mail server, and still no database.
-			backing=drop
-			rm deploy/cluster.yaml
-			keep backing-services deploy/kustomization.yaml
-			rewrite deploy/kustomization.yaml '!/^  - cluster\.yaml/'
-			# shellcheck disable=SC2016
-			rewrite deploy/externalsecret.yaml '
-				/secretKey: EXAMPLE_KEY/ { sub(/EXAMPLE_KEY/, "smtp-user") }
-				/property: example_key/ {
-					sub(/example_key/, "smtp_user")
-					print
-					print "    - secretKey: smtp-password"
-					print "      remoteRef:"
-					print path
-					print "        property: smtp_password"
-					next
-				}
-				/^        key: / { path = $0 }
-				{ print }'
+			;;
+		esac
+		if [ "$stack" = svelte-site-form ]; then
+			cat >>deploy/kustomization.yaml <<'EOF'
+  - serviceaccount.yaml # signs in to send mail, see docs/CONTACT-FORM.md
+patches:
+  - path: deployment-contact-patch.yaml
+EOF
 		fi
 		for file in deploy/kustomization.yaml deploy/networkpolicy.yaml deploy/deployment.yaml; do
 			[ ! -f "$file" ] || "$backing" backing-services "$file"

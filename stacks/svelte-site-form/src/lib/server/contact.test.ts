@@ -4,11 +4,7 @@ import { checkMessage, hourlyLimit, longest } from './contact.js';
 
 const settings = vi.hoisted(() => ({
 	CONTACT_TO: 'mailbox@example.invalid',
-	CONTACT_FROM: 'website@example.invalid',
-	SMTP_HOST: '127.0.0.1',
-	SMTP_PORT: '',
-	SMTP_USER: '',
-	SMTP_PASSWORD: ''
+	CONTACT_PROJECT: 'corner-bakery'
 }));
 vi.mock('$app/env/private', () => settings);
 
@@ -17,7 +13,10 @@ let mail: Awaited<ReturnType<typeof startMailServer>>;
 
 beforeEach(async () => {
 	mail = await startMailServer();
-	settings.SMTP_PORT = String(mail.port);
+	vi.stubEnv('AWS_ENDPOINT_URL_SESV2', `http://127.0.0.1:${mail.port}`);
+	vi.stubEnv('AWS_REGION', 'eu-central-1');
+	vi.stubEnv('AWS_ACCESS_KEY_ID', 'test');
+	vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'test');
 	// A fresh copy for every test, because the hourly count is kept in memory.
 	vi.resetModules();
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -26,6 +25,7 @@ beforeEach(async () => {
 afterEach(async () => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
 	await mail.stop();
 });
 
@@ -35,29 +35,29 @@ describe('a message', () => {
 	it('is sent to the mailbox of the site, with the visitor as the reply address only', async () => {
 		expect(await send()).toBe(true);
 		expect(mail.mails).toHaveLength(1);
-		expect(mail.mails[0]).toMatchObject({ from: settings.CONTACT_FROM, to: [settings.CONTACT_TO] });
-		expect(mail.mails[0].content).toMatch(/^From: .*<website@example\.invalid>\r?$/m);
+		// Amazon refuses a message that differs from the project's mail sender in any of these.
+		expect(mail.mails[0]).toMatchObject({
+			FromEmailAddress: expect.stringMatching(/<corner-bakery@send\.devantler\.tech>$/),
+			Destination: { ToAddresses: [settings.CONTACT_TO] },
+			TenantName: 'corner-bakery',
+			FeedbackForwardingEmailAddress: 'postmaster@devantler.tech'
+		});
+		expect(mail.mails[0].content).toMatch(/^From: .*<corner-bakery@send\.devantler\.tech>\r?$/m);
 		expect(mail.mails[0].content).toMatch(/^Reply-To: .*<aase@example\.invalid>\r?$/m);
 	});
 
-	it('is not sent when the mail server refuses it, and nothing in it is logged', async () => {
+	it('is not sent when Amazon refuses it, and nothing in it is logged', async () => {
 		mail.refuse = true;
 		expect(await send()).toBe(false);
 		expect(mail.mails).toHaveLength(0);
 		const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+		expect(logged).toContain('AccessDeniedException');
 		for (const part of [message.name, message.email, 'koster', settings.CONTACT_TO]) expect(logged).not.toContain(part);
 	});
 
-	it('is not sent when the mail server is away', async () => {
-		settings.SMTP_PORT = '1';
+	it('is not sent when Amazon is away', async () => {
+		vi.stubEnv('AWS_ENDPOINT_URL_SESV2', 'http://127.0.0.1:1');
 		expect(await send()).toBe(false);
-	});
-
-	it('is not sent without encryption to a mail server on another machine', async () => {
-		settings.SMTP_HOST = 'localhost';
-		expect(await send()).toBe(false);
-		settings.SMTP_HOST = '127.0.0.1';
-		expect(mail.mails).toHaveLength(0);
 	});
 
 	it('is held back over the hourly limit, and let through an hour later', async () => {
