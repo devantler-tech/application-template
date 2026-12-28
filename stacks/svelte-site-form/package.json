@@ -17,6 +17,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
+    "news": "node src/lib/fetch-news.ts",
     "test:browser": "playwright test",
     "serve:test": "PORT=4173 ORIGIN=http://127.0.0.1:4173 CONTACT_TO=mailbox@example.invalid CONTACT_FROM=website@example.invalid SMTP_HOST=127.0.0.1 SMTP_PORT=2525 node server.js",
     "start": "node server.js"
