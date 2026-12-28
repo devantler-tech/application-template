@@ -24,7 +24,7 @@ jobs:
       id-token: write
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@f5aaec85abc35059317b5063d8657817b54f4321 # v28.0.3
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
       - name: 📦 Publish signed application
         id: publish
         uses: devantler-tech/.github/actions/publish-app@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
