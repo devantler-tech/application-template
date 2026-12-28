@@ -18,11 +18,11 @@ jobs:
       contents: read # checkout only; findings stay in the job log
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@1a3a5d311e8aabc2a0c1e19d5989f6d019a06e9c # v28.5.6
       - name: Validate concurrency queues before the compatibility rule
         run: bash scripts/validate-workflow-queues.sh
       - name: Require zero copy-paste findings
-        uses: devantler-tech/.github/.github/actions/require-zero-jscpd@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # Protected zero-duplication gate
+        uses: devantler-tech/.github/.github/actions/require-zero-jscpd@1a3a5d311e8aabc2a0c1e19d5989f6d019a06e9c # Protected zero-duplication gate
       # Use a complete report to include any advisory findings in the verdict.
       - name: 🧹 MegaLinter
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
@@ -42,7 +42,7 @@ jobs:
 
       - name: Read the MegaLinter verdict
         id: report
-        uses: devantler-tech/.github/.github/actions/read-megalinter-verdict@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
+        uses: devantler-tech/.github/.github/actions/read-megalinter-verdict@1a3a5d311e8aabc2a0c1e19d5989f6d019a06e9c # v28.5.6
 
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
