@@ -256,8 +256,13 @@ jobs:
           }
           echo '<img src="/favicon.svg">' >>"${page}"
           expect_failure "a picture without a text alternative" image-alt
-          head -c 400000 /dev/urandom >static/heavy.png
-          echo '<img src="/heavy.png" alt="Heavy">' >>"${page}"
+          # The picture is real: a browser stops loading, and counting, one that it can't decode.
+          {
+            echo '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><!--'
+            head -c 400000 /dev/urandom | base64
+            echo '--></svg>'
+          } >static/heavy.svg
+          echo '<img src="/heavy.svg" alt="Heavy">' >>"${page}"
           expect_failure "a page over the limit" "the page is too heavy"
           echo '<a href="/missing/">Missing</a>' >>"${page}"
           expect_failure "a dead link" "GET /missing/"
