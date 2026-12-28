@@ -51,6 +51,7 @@ updates:
       - /stacks/dotnet # template
       - /stacks/svelte # template
       - /stacks/svelte-site # template
+      - /stacks/svelte-site-form # template
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
@@ -94,6 +95,7 @@ updates:
       - /stacks/svelte # template
       - /stacks/svelte-entries # template
       - /stacks/svelte-site # template
+      - /stacks/svelte-site-form # template
     schedule:
       interval: weekly
     open-pull-requests-limit: 10

@@ -1,0 +1,5 @@
+- name: 🧪 Test every page in a browser
+  run: |
+    set -eu
+    npm exec -- playwright install --with-deps chromium
+    npm run test:browser

@@ -34,6 +34,7 @@ jobs:
           - svelte
           - svelte-entries
           - svelte-site
+          - svelte-site-form
           - none
           - manifests
     steps:
@@ -128,7 +129,7 @@ jobs:
           npm test
           npm run build
       - name: 🧪 Build the standalone scaffold
-        if: matrix.stack == 'svelte-entries' || matrix.stack == 'svelte-site'
+        if: matrix.stack != 'svelte' && startsWith(matrix.stack, 'svelte')
         env:
           STACK: ${{ matrix.stack }}
         run: |
@@ -152,7 +153,7 @@ jobs:
       # The settings deploy/deployment.yaml enforces: non-root user 1000, a
       # read-only root filesystem with a writable /tmp, and no capabilities.
       - name: 🚦 Serve GET /
-        if: matrix.stack != 'manifests' && matrix.stack != 'go-job' && matrix.stack != 'svelte-entries' && matrix.stack != 'svelte-site'
+        if: matrix.stack != 'manifests' && matrix.stack != 'go-job' && (matrix.stack == 'svelte' || !startsWith(matrix.stack, 'svelte'))
         run: |
           set -eu
           docker run --detach --name demo-app --read-only --tmpfs /tmp \
@@ -211,17 +212,19 @@ jobs:
           exit 1
       # As the platform runs it, and as a user the image does not know, without a place to write.
       - name: 🚦 Test the website image
-        if: matrix.stack == 'svelte-site'
+        if: startsWith(matrix.stack, 'svelte-site')
         working-directory: ${{ env.APP }}
         env:
           SITE_BASE_URL: http://127.0.0.1:3000
         run: |
           set -eu
           npm exec -- playwright install --with-deps chromium
+          # The browser tests run the mail server on this machine, so the site with a form uses its network.
           for user in 1000:1000 54321:54321; do
             docker run --detach --name demo-app --read-only --tmpfs /tmp \
               --user "${user}" --cap-drop ALL --security-opt no-new-privileges \
-              --publish 127.0.0.1:3000:3000 demo-app
+              --network host --env ORIGIN="${SITE_BASE_URL}" --env SMTP_HOST=127.0.0.1 --env SMTP_PORT=2525 \
+              --env CONTACT_TO=mailbox@example.invalid --env CONTACT_FROM=website@example.invalid demo-app
             for _ in $(seq 1 30); do
               ! curl --fail --silent "${SITE_BASE_URL}/" >/dev/null || break
               sleep 1

@@ -310,6 +310,36 @@ check_svelte_site() {
 	true
 }
 
+check_svelte_site_form() {
+	dir=$1
+	check_svelte "$dir"
+	for path in docs/WEBSITE.md docs/CONTACT-FORM.md src/lib/pages/Privacy.svelte src/lib/server/contact.ts server.js; do
+		[ -f "$dir/$path" ] || fail "$label: website file $path is missing"
+	done
+	for path in nginx.conf contact-env.yaml src/lib/server/flags.ts src/routes/+page.svelte; do
+		[ ! -e "$dir/$path" ] || fail "$label: $path does not belong to a website with a form"
+	done
+	yq -e '.jobs.stack.steps[] | select((.run // "") | contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
+		fail "$label: the scaffold has no browser tests in CI"
+	if [ -d "$dir/deploy" ]; then
+		kubectl kustomize "$dir/deploy" >"$work/form-render.yaml"
+		kinds=$(yq eval-all '[.kind] | sort | join(",")' "$work/form-render.yaml")
+		[ "$kinds" = CiliumNetworkPolicy,Deployment,ExternalSecret,HTTPRoute,PodDisruptionBudget,SecretStore,Service ] ||
+			fail "$label: a website with a form needs its secrets and no database, but deploy/ has $kinds"
+		grep -q 'DATABASE_URL\|cnpg' "$work/form-render.yaml" &&
+			fail "$label: deploy/ still refers to a database"
+		wanted=$(yq eval 'select(.kind == "Deployment") | .spec.template.spec.containers[0].env[] | .valueFrom.secretKeyRef.key // ""' "$work/form-render.yaml" | grep smtp | sort | tr '\n' ' ')
+		stored=$(yq eval 'select(.kind == "ExternalSecret") | .spec.data[] | .secretKey + "=" + .remoteRef.property + "@" + .remoteRef.key' "$work/form-render.yaml" | grep smtp | sort | tr '\n' ' ')
+		[ "$wanted" = 'smtp-password smtp-user ' ] || fail "$label: the site reads the secrets $wanted"
+		[ "$stored" = 'smtp-password=smtp_password@apps/demo-app/config smtp-user=smtp_user@apps/demo-app/config ' ] ||
+			fail "$label: the secrets come from $stored"
+		yq eval -e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].env[]
+			| select(.name == "ORIGIN") | .value == "https://demo-app.platform.devantler.tech"' \
+			"$work/form-render.yaml" >/dev/null || fail "$label: the address of the site did not render"
+	fi
+	true
+}
+
 check_none() {
 	dir=$1
 	[ "$(yq eval '.jobs.stack.name' "$dir/.github/workflows/ci.yaml")" = Stack ] ||
@@ -346,7 +376,7 @@ check_manifests() {
 		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
 }
 
-for stack in go go-job dotnet svelte svelte-entries svelte-site none; do
+for stack in go go-job dotnet svelte svelte-entries svelte-site svelte-site-form none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
 		dir=$work/$stack-$mode/demo-app
@@ -365,6 +395,7 @@ for stack in go go-job dotnet svelte svelte-entries svelte-site none; do
 		go-job) check_go_job "$dir" ;;
 		svelte-entries) check_svelte_entries "$dir" ;;
 		svelte-site) check_svelte_site "$dir" ;;
+		svelte-site-form) check_svelte_site_form "$dir" ;;
 		*) "check_$stack" "$dir" ;;
 		esac
 		echo "ok: $label"
