@@ -37,7 +37,8 @@ scripts/tenant-rbac.test.sh scripts/tenant-rbac-contract.test.sh
 scripts/platform-tenant-envelope.test.sh scripts/platform-tenant-envelope-contract.test.sh
 scripts/platform-network-floor.test.sh scripts/platform-network-floor-contract.test.sh
 scripts/platform-vpa-floor.test.sh scripts/platform-vpa-floor-contract.test.sh
-scripts/validate-workflow-queues.test.sh'
+scripts/validate-workflow-queues.test.sh
+scripts/propose-news.test.sh'
 tenant_only='deploy Dockerfile renovate.json .github/workflows/cd.yaml'
 
 # ignored <ignore-file> <path> — the path, or its directory form, is a line of the ignore file.

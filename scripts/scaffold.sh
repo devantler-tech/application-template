@@ -406,7 +406,8 @@ rm -rf stacks .github/workflows/validate-scaffold.yaml .github/workflows/validat
 	scripts/platform-tenant-envelope.test.sh scripts/platform-tenant-envelope-contract.test.sh \
 	scripts/platform-network-floor.test.sh scripts/platform-network-floor-contract.test.sh \
 	scripts/platform-vpa-floor.test.sh scripts/platform-vpa-floor-contract.test.sh \
-	scripts/validate-workflow-queues.test.sh
+	scripts/validate-workflow-queues.test.sh \
+	scripts/propose-news.test.sh
 rmdir scripts 2>/dev/null || true
 
 tenant=no
