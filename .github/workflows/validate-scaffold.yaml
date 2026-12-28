@@ -492,6 +492,8 @@ jobs:
         # template-only files gone and kept out by .templatesyncignore. Validate
         # Stacks then builds and runs the results.
         run: sh scripts/scaffold.test.sh
+      - name: 📰 Validate the news of the website starter
+        run: bash scripts/propose-news.test.sh
       - name: 🤖 Validate scaffolded agent instructions
         # These files become tenant-owned immediately after creation, so a stale
         # trust or promotion rule cannot be repaired by template sync later.
