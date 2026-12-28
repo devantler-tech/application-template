@@ -30,7 +30,7 @@ jobs:
         stack: [go, go-job, dotnet, svelte, none, manifests]
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@f5aaec85abc35059317b5063d8657817b54f4321 # v28.0.3
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
       - name: 🧩 Scaffold
         env:
           STACK: ${{ matrix.stack }}
@@ -99,7 +99,7 @@ jobs:
 
       - name: 🧪 Build and test .NET
         if: matrix.stack == 'dotnet'
-        uses: devantler-tech/.github/actions/run-dotnet-tests@f5aaec85abc35059317b5063d8657817b54f4321 # v28.0.3
+        uses: devantler-tech/.github/actions/run-dotnet-tests@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
         with:
           working-directory: ${{ env.APP }}
           github-token: ""
@@ -169,7 +169,7 @@ jobs:
     steps:
       - name: 📊 Require every stack to pass
         id: checks
-        uses: devantler-tech/.github/actions/aggregate-job-checks@f5aaec85abc35059317b5063d8657817b54f4321 # v28.0.3
+        uses: devantler-tech/.github/actions/aggregate-job-checks@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
         with:
           check-workflow-startup: "true"
           job-results: ${{ join(needs.*.result, ' ') }}
