@@ -1,12 +1,13 @@
 #!/usr/bin/env sh
 # scaffold.sh — turn a repository created from this template into your application.
 #
-# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|none|manifests> [--tenancy] [name]
+# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|none|manifests> [--tenancy] [name]
 #
 #   go, dotnet, svelte
 #               lay that stack's source, tests, lint config, Dockerfile and CI job
 #               over the template, from stacks/<stack>/.
 #   go-job      a Go job that runs once; --tenancy schedules it as a CronJob.
+#   svelte-entries  a SvelteKit registration form, team list and CSV export.
 #   none        keep the placeholder CI job and Dockerfile and bring your own stack.
 #   manifests   a platform tenant with no image that publishes only deploy/, such as
 #               Crossplane managed resources. It implies --tenancy.
@@ -30,7 +31,7 @@ fail() {
 }
 
 usage() {
-	sed -n '4,17p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
+	sed -n '4,18p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
 }
 
 stack=''
@@ -61,9 +62,9 @@ if [ -z "$stack" ]; then
 	exit 1
 fi
 case $stack in
-go | go-job | dotnet | svelte | none) ;;
+go | go-job | dotnet | svelte | svelte-entries | none) ;;
 manifests) tenancy=1 ;;
-*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, none or manifests" ;;
+*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, none or manifests" ;;
 esac
 
 name=${name:-$(basename -- "$repo_root")}
@@ -172,10 +173,29 @@ trap 'rm -rf "$work"' EXIT
 
 # --- 1. The stack -----------------------------------------------------------
 package_stack=$stack
-if [ "$stack" = go-job ]; then
+case "$stack" in
+go-job)
 	package_stack=go
 	rm -r deploy
-fi
+	;;
+svelte-entries) package_stack=svelte ;;
+esac
+
+copy_stack_files() (
+	source_dir=$1
+	# Fragments are merged into their owning files below; local build output stays behind.
+	(cd "$source_dir" && find . -type f) | while IFS= read -r file; do
+		case $file in
+		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | \
+			*/bin/* | */obj/* | */TestResults/* | */node_modules/* | */.svelte-kit/* | ./build/* | \
+			./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
+			continue
+			;;
+		esac
+		mkdir -p "$(dirname -- "$file")"
+		cp "$source_dir/$file" "$file"
+	done
+)
 if [ "$stack" = none ]; then
 	keep stack "$ci"
 	keep stack AGENTS.md
@@ -195,22 +215,12 @@ EOF
 	replace stack AGENTS.md "$work/agents-stack.md"
 else
 	source_dir=stacks/$stack
-	# Copy the stack's files over the template. The fragments are merged below,
-	# not copied, and build output from a local build is skipped.
-	(cd "$source_dir" && find . -type f) | while IFS= read -r file; do
-		case $file in
-		./AGENTS.fragment.md | ./.gitignore | \
-			./.github/workflows/ci-job.yaml | */bin/* | */obj/* | */TestResults/* | \
-			*/node_modules/* | */.svelte-kit/* | ./build/*)
-			continue
-			;;
-		esac
-		mkdir -p "$(dirname -- "$file")"
-		cp "$source_dir/$file" "$file"
-	done
+	[ "$stack" != svelte-entries ] || copy_stack_files stacks/svelte
+	copy_stack_files "$source_dir"
 
 	# The stack's CI job is everything after `jobs:` in its ci-job.yaml.
 	awk 'found { print } /^jobs:$/ { found = 1 }' "stacks/$package_stack/.github/workflows/ci-job.yaml" >"$work/job.yaml"
+	[ "$stack" != svelte-entries ] || cat "$source_dir/browser-steps.yaml" >>"$work/job.yaml"
 	replace stack "$ci" "$work/job.yaml"
 	# Insert the fragment body under the existing Stack heading.
 	tail -n +3 "$source_dir/AGENTS.fragment.md" >"$work/agents-stack.md"
@@ -252,6 +262,14 @@ else
 	svelte)
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#; s#<title>app</title>#<title>$name</title>#; s#flagDomain = 'app'#flagDomain = '$name'#" \
 			package.json package-lock.json src/routes/+page.svelte src/lib/server/flags.ts
+		;;
+	svelte-entries)
+		rm src/lib/server/flags.ts src/lib/server/flags.test.ts
+		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#" package.json package-lock.json
+		cat >>deploy/kustomization.yaml <<'EOF'
+patches:
+  - path: registration-env.yaml
+EOF
 		;;
 	esac
 fi
@@ -315,6 +333,9 @@ for policy_stack in go dotnet svelte; do
 	if [ "$package_stack" = "$policy_stack" ]; then
 		keep "dependabot-$policy_stack" "$dependabot"
 		substitute "s|^    directory: /stacks/$policy_stack\$|    directory: /|" "$dependabot"
+		if [ "$policy_stack" = svelte ]; then
+			substitute 's|^    directories: # npm-template-directories$|    directory: /|' "$dependabot"
+		fi
 	else
 		drop "dependabot-$policy_stack" "$dependabot"
 	fi

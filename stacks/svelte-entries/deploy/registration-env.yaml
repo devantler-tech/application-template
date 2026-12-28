@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          env:
+            - name: ORIGIN
+              value: https://REPLACE_ME.platform.devantler.tech
+            - name: TEAM_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: team-access-key
+                  optional: true
+            - name: ENTRY_RETENTION_DAYS
+              value: "90"

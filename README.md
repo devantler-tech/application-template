@@ -18,9 +18,10 @@ flowchart LR
     scaffold --> job[Scheduled Go job]
     scaffold --> dotnet[.NET service]
     scaffold --> svelte[SvelteKit app]
+    scaffold --> entries[SvelteKit registrations]
     scaffold --> none[Your own stack]
     scaffold --> manifests[Manifests only]
-    go & job & dotnet & svelte & none --> tenancy{--tenancy?}
+    go & job & dotnet & svelte & entries & none --> tenancy{--tenancy?}
     tenancy -- yes --> tenant[Platform tenant: deploy/, signed image and manifests, delivery gates]
     tenancy -- no --> app[Application: CI and releases only]
     manifests --> mtenant[Platform tenant: deploy/, signed manifests, delivery gates]
@@ -34,6 +35,7 @@ flowchart LR
 | `go-job` | A one-shot Go integration with retry and duplicate-prevention tests. With `--tenancy`, runs as a Kubernetes CronJob |
 | `dotnet` | An ASP.NET Core minimal API on .NET 11 with OpenFeature, xUnit v3 tests and warnings-as-errors analyzers, built and tested in CI |
 | `svelte` | A SvelteKit 3 and Svelte 5 app on Node 26 with `adapter-node`, OpenFeature, Vitest, svelte-check and ESLint |
+| `svelte-entries` | A SvelteKit registration form, password-protected team list, CSV export and PostgreSQL retention |
 | `none` | A placeholder CI job for a stack you bring yourself; with `--tenancy` also a placeholder Dockerfile, otherwise you add your own build files |
 | `manifests` | A platform tenant with no image, such as a set of Crossplane managed resources: an empty `deploy/`, a signed manifests release on every `v*` tag, and CI that renders `deploy/` before merge. It implies `--tenancy` |
 | `--tenancy` | `deploy/` Kustomize manifests, a signed image and manifests release on every `v*` tag, and CI that builds the image and renders `deploy/` before merge |
@@ -86,6 +88,10 @@ in a fresh copy. The demo logs `transfer complete` with `records=1` and exits.
 Add `--tenancy` to the scaffold command to render the CronJob with
 `kubectl kustomize deploy/`. The scaffolded copy includes a guide in
 `docs/SCHEDULED-JOBS.md`.
+
+To start a registration app, choose `scripts/scaffold.sh svelte-entries`. The
+scaffolded guide in `docs/REGISTRATIONS.md` covers the local database, start command,
+and team sign-in.
 
 To improve this upstream template, follow [CONTRIBUTING.md](CONTRIBUTING.md).
 

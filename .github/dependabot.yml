@@ -89,7 +89,9 @@ updates:
 
   # dependabot-svelte:begin
   - package-ecosystem: npm
-    directory: /stacks/svelte
+    directories: # npm-template-directories
+      - /stacks/svelte # template
+      - /stacks/svelte-entries # template
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
