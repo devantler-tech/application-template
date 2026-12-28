@@ -158,3 +158,7 @@ the template locally.
 The template is [Apache-2.0 licensed](LICENSE). Upstream community and private
 security-reporting routes are in [CONTRIBUTING.md](CONTRIBUTING.md); applications own their own
 contribution and disclosure policies.
+
+[Devantler Tech](https://devantler.tech/about/) maintains this template and builds
+[fixed-price web apps](https://devantler.tech/web-apps/) and
+[systems integrations](https://devantler.tech/integrations/) for businesses.
