@@ -90,8 +90,12 @@ jobs:
           cd "${plain}"
           go test ./...
           go build -o demo-app .
-          ./demo-app >"${RUNNER_TEMP}/plain-job.log" 2>&1
-          grep -F 'msg="transfer complete" records=1' "${RUNNER_TEMP}/plain-job.log"
+          output="$(./demo-app 2>&1)" || {
+            printf '%s\n' "${output}"
+            exit 1
+          }
+          printf '%s\n' "${output}"
+          grep -E 'transfer complete.*records=1$' <<<"${output}"
 
       - name: 🧪 Build and test .NET
         if: matrix.stack == 'dotnet'
@@ -152,7 +156,8 @@ jobs:
             echo "${output}"
             exit 1
           }
-          grep -F 'msg="transfer complete" records=1' <<<"${output}"
+          printf '%s\n' "${output}"
+          grep -E 'transfer complete.*records=1$' <<<"${output}"
 
   validate-stacks:
     name: Validate Stacks
