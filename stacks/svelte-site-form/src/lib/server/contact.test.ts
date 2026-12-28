@@ -40,6 +40,7 @@ describe('a message', () => {
 			FromEmailAddress: expect.stringMatching(/<corner-bakery@send\.devantler\.tech>$/),
 			Destination: { ToAddresses: [settings.CONTACT_TO] },
 			TenantName: 'corner-bakery',
+			ConfigurationSetName: 'mail-sender-corner-bakery',
 			FeedbackForwardingEmailAddress: 'postmaster@devantler.tech'
 		});
 		expect(mail.mails[0].content).toMatch(/^From: .*<corner-bakery@send\.devantler\.tech>\r?$/m);

@@ -5,6 +5,7 @@ interface Request {
 	FromEmailAddress: string;
 	Destination: { ToAddresses: string[] };
 	TenantName?: string;
+	ConfigurationSetName?: string;
 	FeedbackForwardingEmailAddress?: string;
 	Content: { Raw: { Data: string } };
 }

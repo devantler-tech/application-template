@@ -53,8 +53,12 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 			replyTo: { name, address: email },
 			subject: `Besked fra hjemmesiden: ${name}`,
 			text: `${name}\n${email}\n\n${text}\n`,
-			// Amazon refuses a message without these two.
-			ses: { TenantName: CONTACT_PROJECT, FeedbackForwardingEmailAddress: 'postmaster@devantler.tech' }
+			// Amazon refuses a message without any of these.
+			ses: {
+				TenantName: CONTACT_PROJECT,
+				ConfigurationSetName: `mail-sender-${CONTACT_PROJECT}`,
+				FeedbackForwardingEmailAddress: 'postmaster@devantler.tech'
+			}
 		});
 		return true;
 	} catch (reason) {
