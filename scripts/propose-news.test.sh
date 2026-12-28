@@ -93,8 +93,8 @@ printf 'defaced\n' >"$site/page.txt"
 printf 'new\n' >"$site/extra.txt"
 propose 0 'branch commit pr' 'the first post'
 cmp -s "$news" "$FAKE/proposed" || fail 'the proposed news differs from the fetched news'
-committed="$(jq -c '.variables.input | [.branch.repositoryNameWithOwner, .branch.branchName, (.fileChanges | keys), [.fileChanges.additions[].path]]' "$FAKE/commit.json")"
-[[ "$committed" == '["example/site","chore/website-news",["additions"],["src/lib/news.json"]]' ]] || fail 'the commit holds more than the news'
+committed="$(jq -c '.variables.input | [.branch.repositoryNameWithOwner, .branch.branchName, [.fileChanges.additions[].path], .fileChanges.deletions]' "$FAKE/commit.json")"
+[[ "$committed" == '["example/site","chore/website-news",["src/lib/news.json"],[]]' ]] || fail 'the commit holds more than the news'
 in_site checkout -q -- page.txt
 rm "$site/extra.txt"
 
@@ -119,6 +119,27 @@ propose 0 'delete branch commit pr' 'a newer website'
 # The customer took the change back before it was merged.
 in_site checkout -q -- src/lib/news.json
 propose 0 delete 'a change that was taken back'
+
+# A post brings its new picture, and takes along the one it had. The website's own pictures stay.
+pictures="$site/static/nyheder"
+old=vi-aabner-0123456789ab.jpg new=vi-aabner-ba9876543210.jpg
+mkdir -p "$pictures"
+printf 'old' >"$pictures/$old"
+printf 'own' >"$pictures/own.jpg"
+printf '[{"id":"vi-aabner","picture":"/nyheder/%s"},{"id":"egen","picture":"/nyheder/own.jpg"}]\n' "$old" >"$news"
+commit_all 'a post with a picture'
+rm "$pictures/$old"
+printf 'new' >"$pictures/$new"
+printf 'other' >"$pictures/ukendt-0123456789ab.jpg"
+printf '[{"id":"vi-aabner","picture":"/nyheder/%s"},{"id":"egen","picture":"/nyheder/own.jpg"}]\n' "$new" >"$news"
+propose 0 'branch commit pr' 'another picture'
+committed="$(jq -c '.variables.input.fileChanges | [[.additions[].path], .deletions, (.additions[1].contents | @base64d)]' "$FAKE/commit.json")"
+[[ "$committed" == "[[\"src/lib/news.json\",\"static/nyheder/$new\"],[{\"path\":\"static/nyheder/$old\"}],\"new\"]" ]] ||
+  fail "the commit does not hold the picture of the post: $committed"
+propose 0 '' 'the same picture again'
+rm "$pictures/$new"
+printf '[{"id":"vi-aabner","date":"2027-01-05","picture":"/nyheder/%s"}]\n' "$new" >"$news"
+propose 1 delete 'a post without its picture'
 
 printf '[{"id":"tredje"}]\n' >"$news"
 FAKE_DOWN=1 propose 1 '' 'GitHub does not answer'
