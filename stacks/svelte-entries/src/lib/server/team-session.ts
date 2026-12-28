@@ -1,6 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { error, redirect, type Cookies } from '@sveltejs/kit';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { database } from './store';
 
 const cookie = 'team_session';
@@ -11,9 +11,18 @@ function digest(value: string) {
 	return createHash('sha256').update(value).digest();
 }
 
+function configuredKey() {
+	const key = env.TEAM_ACCESS_KEY;
+	return key && tokenFormat.test(key) ? key : undefined;
+}
+
+function sessionHash(token: string, key: string) {
+	return createHmac('sha256', key).update(token).digest('hex');
+}
+
 export async function startSession(accessKey: FormDataEntryValue | null, cookies: Cookies, url: URL) {
-	const configured = env.TEAM_ACCESS_KEY;
-	if (!configured || !tokenFormat.test(configured)) {
+	const configured = configuredKey();
+	if (!configured) {
 		error(503, 'Set up team access before signing in');
 	}
 	if (typeof accessKey !== 'string' || !tokenFormat.test(accessKey) ||
@@ -26,7 +35,7 @@ export async function startSession(accessKey: FormDataEntryValue | null, cookies
 	const token = randomBytes(32).toString('base64url');
 	await database().query(
 		'INSERT INTO team_sessions (token_hash, expires_at) VALUES ($1, now() + make_interval(secs => $2))',
-		[digest(token).toString('hex'), sessionSeconds]
+		[sessionHash(token, configured), sessionSeconds]
 	);
 	cookies.set(cookie, token, { path: '/team', httpOnly: true, secure, sameSite: 'lax', maxAge: sessionSeconds });
 	return true;
@@ -34,18 +43,20 @@ export async function startSession(accessKey: FormDataEntryValue | null, cookies
 
 export async function requireTeam(cookies: Cookies) {
 	const token = cookies.get(cookie);
-	if (!token || !tokenFormat.test(token)) redirect(303, '/team/login');
+	const configured = configuredKey();
+	if (!token || !tokenFormat.test(token) || !configured) redirect(303, '/team/login');
 	const { rowCount } = await database().query(
 		'SELECT 1 FROM team_sessions WHERE token_hash = $1 AND expires_at > now()',
-		[digest(token).toString('hex')]
+		[sessionHash(token, configured)]
 	);
 	if (rowCount !== 1) redirect(303, '/team/login');
 }
 
 export async function endSession(cookies: Cookies, url: URL) {
 	const token = cookies.get(cookie);
-	if (token && tokenFormat.test(token)) {
-		await database().query('DELETE FROM team_sessions WHERE token_hash = $1', [digest(token).toString('hex')]);
+	const configured = configuredKey();
+	if (token && tokenFormat.test(token) && configured) {
+		await database().query('DELETE FROM team_sessions WHERE token_hash = $1', [sessionHash(token, configured)]);
 	}
 	cookies.delete(cookie, { path: '/team', secure: url.protocol === 'https:' });
 }

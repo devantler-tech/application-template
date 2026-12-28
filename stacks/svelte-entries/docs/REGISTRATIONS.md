@@ -7,14 +7,13 @@ Start by replacing the form's wording and fields with those your team actually n
 ## Start locally
 
 Use the Node version from `.node-version` and Docker with Compose. Run `npm ci`.
-In a local `.env` file, set `REGISTRATIONS_DB_PASSWORD` to a local database password,
-`DATABASE_URL` to the corresponding PostgreSQL connection URL, and `TEAM_ACCESS_KEY`
-to a fresh 32-byte random key encoded as 43 base64url characters. Keep the key
-in your password manager and your local environment.
+In a local `.env` file, set `REGISTRATIONS_DB_PASSWORD` to a local database password
+and `TEAM_ACCESS_KEY` to a fresh 32-byte random key encoded as 43 base64url characters.
+Keep the key in your password manager and your local environment.
 
-The database listens on `127.0.0.1:55432`, with database and user both named
-`registrations`. Use a URL of the form
-`postgresql://registrations:<url-escaped-password>@127.0.0.1:55432/registrations`.
+Set `PGHOST=127.0.0.1`, `PGPORT=55432`, `PGUSER=registrations`, and
+`PGDATABASE=registrations`. Set `PGPASSWORD` to the same value as
+`REGISTRATIONS_DB_PASSWORD`. You can also use `DATABASE_URL` for an existing database.
 Run `npm run local` to start the database, apply the migrations and serve the app.
 Visit the address printed by Vite, submit a test registration and follow **Team area**.
 
@@ -28,8 +27,8 @@ The adapter uses the configured origin to check form submissions.
 
 The starter shares one team key and keeps short-lived sessions in PostgreSQL.
 Switch to an identity provider with individual accounts before you need to grant
-or revoke access per person. Rotating the shared key prevents new sign-ins with
-the old key. To revoke active sessions immediately, clear the `team_sessions` table.
+or revoke access per person. Rotating the shared key revokes active sessions and
+requires the team to sign in again.
 
 Set `ENTRY_RETENTION_DAYS` to the retention period you agreed with your team.
 The app defaults to 90 days. It deletes expired registrations at startup, hourly

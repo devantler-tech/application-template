@@ -199,8 +199,8 @@ check_dependabot_policy() {
 	config=$1/.github/dependabot.yml
 	ecosystem=$2
 	filter=".updates[] | select(.\"package-ecosystem\" == \"$ecosystem\")"
-	expected=$(yq eval -o=json "$filter | .directory = \"/\" | del(.directories)" "$repo_root/.github/dependabot.yml")
-	actual=$(yq eval -o=json "$filter" "$config")
+	expected=$(yq eval -o=json "$filter | .directory = \"/\" | del(.directories) | sort_keys(..)" "$repo_root/.github/dependabot.yml")
+	actual=$(yq eval -o=json "$filter | sort_keys(..)" "$config")
 	[ -n "$expected" ] && [ "$actual" = "$expected" ] ||
 		fail "$label: the $ecosystem policy must match the template and use the application root"
 }

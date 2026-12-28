@@ -10,7 +10,9 @@ function fixture(name: string) {
 }
 
 async function query(sql: string, values: string[] = []) {
-	const pool = new Pool({ connectionString: fixture('DATABASE_URL') });
+	const connectionString = process.env.DATABASE_URL;
+	if (!connectionString) fixture('PGDATABASE');
+	const pool = new Pool({ connectionString });
 	try {
 		return await pool.query(sql, values);
 	} finally {

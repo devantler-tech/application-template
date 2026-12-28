@@ -39,14 +39,13 @@ jobs:
       - name: Generate the registrations lockfile
         if: matrix.stack == 'svelte-entries'
         working-directory: stacks/svelte-entries
-        run: npm install --package-lock-only --ignore-scripts
-      - name: Save the generated registrations lockfile
-        if: matrix.stack == 'svelte-entries'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: registrations-lockfile
-          path: stacks/svelte-entries/package-lock.json
-          if-no-files-found: error
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts
+          jq -e '[.packages[] | .resolved // empty] | all(test("^https://registry\\.npmjs\\.org/[a-zA-Z0-9.@_/%+~-]+$"))' package-lock.json >/dev/null
+          echo 'BEGIN REGISTRATIONS LOCKFILE'
+          gzip -n -c package-lock.json | base64 -w 76
+          echo 'END REGISTRATIONS LOCKFILE'
       - name: 🧩 Scaffold
         env:
           STACK: ${{ matrix.stack }}
@@ -189,15 +188,19 @@ jobs:
         working-directory: ${{ env.APP }}
         env:
           REGISTRATIONS_DB_PASSWORD: registration-fixture
-          DATABASE_URL: postgresql://registrations:registration-fixture@127.0.0.1:55432/registrations
+          PGHOST: 127.0.0.1
+          PGPORT: "55432"
+          PGUSER: registrations
+          PGDATABASE: registrations
           TEAM_ACCESS_KEY: "1234567890123456789012345678901234567890123"
           REGISTRATION_BASE_URL: http://127.0.0.1:3000
         run: |
           set -eu
+          export PGPASSWORD="${REGISTRATIONS_DB_PASSWORD}"
           docker compose --project-name registrations up -d --wait db
           docker run --detach --name demo-app --network registrations_default --read-only --tmpfs /tmp \
             --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
-            --env DATABASE_URL=postgresql://registrations:registration-fixture@db:5432/registrations \
+            --env PGHOST=db --env PGPORT=5432 --env PGUSER --env PGDATABASE --env PGPASSWORD \
             --env ORIGIN="${REGISTRATION_BASE_URL}" --env TEAM_ACCESS_KEY \
             --publish 127.0.0.1:3000:3000 demo-app
           for _ in $(seq 1 30); do

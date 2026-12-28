@@ -23,9 +23,18 @@ const migrations = [{
 let connection: Pool | undefined;
 
 export function database() {
-	if (!env.DATABASE_URL) throw new Error('Set DATABASE_URL before starting the app');
+	if (!env.DATABASE_URL && !env.PGDATABASE) {
+		throw new Error('Set DATABASE_URL or the PostgreSQL connection settings before starting the app');
+	}
 	if (!connection) {
-		connection = new Pool({ connectionString: env.DATABASE_URL, max: 5 });
+		const parameters = env.DATABASE_URL ? { connectionString: env.DATABASE_URL } : {
+			host: env.PGHOST,
+			port: env.PGPORT ? Number(env.PGPORT) : undefined,
+			user: env.PGUSER,
+			database: env.PGDATABASE,
+			password: env.PGPASSWORD
+		};
+		connection = new Pool({ ...parameters, max: 5 });
 		connection.on('error', () => console.error('An idle registration database connection closed'));
 	}
 	return connection;
@@ -43,7 +52,7 @@ export async function migrate() {
 	const client = await database().connect();
 	try {
 		await client.query('BEGIN');
-		await client.query('SELECT pg_advisory_xact_lock(426)');
+		await client.query("SELECT pg_advisory_xact_lock(hashtext('registration_migrations'))");
 		await client.query('CREATE TABLE IF NOT EXISTS registration_migrations (version integer PRIMARY KEY)');
 		const { rows } = await client.query<{ version: number }>('SELECT version FROM registration_migrations');
 		const applied = new Set(rows.map(({ version }) => version));
