@@ -17,7 +17,8 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "serve:test": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

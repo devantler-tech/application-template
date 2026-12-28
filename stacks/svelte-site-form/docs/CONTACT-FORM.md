@@ -64,13 +64,22 @@ til os" and "When you write to us" in `src/lib/pages/Privacy.svelte`:
 
 ## Add it to a site made from `svelte-site`
 
-Copy these files from `stacks/svelte-site-form/` in the
-[application template](https://github.com/devantler-tech/application-template) over the site's own, then
-delete `nginx.conf` and run `npm install`:
+Make a fresh site with a form beside your own, with the same name, and take the form from it. Leave out
+`--tenancy` if the site isn't a platform tenant:
 
-- `Dockerfile`, `server.js`, `vite.config.ts` and `playwright.config.ts`
-- `src/env.ts`, `src/params.ts`, `src/lib/server/`, `src/routes/` and `src/lib/pages/Contact.svelte`
-- `e2e/`, and this page
+```sh
+git clone https://github.com/devantler-tech/application-template my-site-with-form
+cd my-site-with-form
+git remote remove origin
+scripts/scaffold.sh svelte-site-form --tenancy <name of the site>
+```
 
-Add the packages and the `start` script from its `package.json` to the site's own. Then set the values above.
-A header the site has changed in `nginx.conf` must be moved to `server.js`.
+1. Copy these over the site's own: `Dockerfile`, `server.js`, `vite.config.ts`, `src/env.ts`, `src/params.ts`,
+   `src/lib/server/`, `src/routes/`, `src/lib/pages/Contact.svelte`, `e2e/` and this page.
+2. Delete `nginx.conf`. A header the site has changed there must be moved to `server.js`.
+3. Copy `dependencies`, the packages the site doesn't have, and the `start` and `serve:test` scripts from
+   `package.json`. Use `serve:test` as the command in `playwright.config.ts`. Then run
+   `npm uninstall @sveltejs/adapter-static`.
+4. For a platform tenant, copy `deploy/secretstore.yaml` and `deploy/externalsecret.yaml`, list both in
+   `deploy/kustomization.yaml`, and copy `env` from `deploy/deployment.yaml`.
+5. Set the values above, and run the checks.

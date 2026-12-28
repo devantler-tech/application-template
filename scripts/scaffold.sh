@@ -225,6 +225,9 @@ else
 		if [ "$stack" = svelte-site-form ]; then
 			copy_stack_files stacks/svelte-site
 			rm nginx.conf
+			cp stacks/svelte/Dockerfile Dockerfile
+			substitute 's#/app/package.json ./#/app/package.json /app/server.js ./#; s#"build/index.js"#"server.js"#' Dockerfile
+			substitute 's#adapter-static#adapter-node#' vite.config.ts
 		fi
 		;;
 	esac
@@ -338,6 +341,7 @@ EOF
 			rm deploy/cluster.yaml
 			keep backing-services deploy/kustomization.yaml
 			rewrite deploy/kustomization.yaml '!/^  - cluster\.yaml/'
+			# shellcheck disable=SC2016
 			rewrite deploy/externalsecret.yaml '
 				/secretKey: EXAMPLE_KEY/ { sub(/EXAMPLE_KEY/, "smtp-user") }
 				/property: example_key/ {
