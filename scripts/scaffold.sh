@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # scaffold.sh — turn a repository created from this template into your application.
 #
-# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|none|manifests> [--tenancy] [name]
+# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|svelte-site-form|none|manifests> [--tenancy] [name]
 #
 #   go, dotnet, svelte
 #               lay that stack's source, tests, lint config, Dockerfile and CI job
@@ -9,6 +9,7 @@
 #   go-job      a Go job that runs once; --tenancy schedules it as a CronJob.
 #   svelte-entries  a SvelteKit registration form, team list and CSV export.
 #   svelte-site     a SvelteKit website in Danish and English, built to finished files.
+#   svelte-site-form  the same website, with a contact form that sends mail.
 #   none        keep the placeholder CI job and Dockerfile and bring your own stack.
 #   manifests   a platform tenant with no image that publishes only deploy/, such as
 #               Crossplane managed resources. It implies --tenancy.
@@ -63,9 +64,9 @@ if [ -z "$stack" ]; then
 	exit 1
 fi
 case $stack in
-go | go-job | dotnet | svelte | svelte-entries | svelte-site | none) ;;
+go | go-job | dotnet | svelte | svelte-entries | svelte-site | svelte-site-form | none) ;;
 manifests) tenancy=1 ;;
-*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-site, none or manifests" ;;
+*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-site, svelte-site-form, none or manifests" ;;
 esac
 
 name=${name:-$(basename -- "$repo_root")}
@@ -179,7 +180,7 @@ go-job)
 	package_stack=go
 	rm -r deploy
 	;;
-svelte-entries | svelte-site) package_stack=svelte ;;
+svelte-entries | svelte-site | svelte-site-form) package_stack=svelte ;;
 esac
 
 copy_stack_files() (
@@ -187,7 +188,7 @@ copy_stack_files() (
 	# Fragments are merged into their owning files below; local build output stays behind.
 	(cd "$source_dir" && find . -type f) | while IFS= read -r file; do
 		case $file in
-		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | \
+		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | ./contact-env.yaml | \
 			*/bin/* | */obj/* | */TestResults/* | */node_modules/* | */.svelte-kit/* | ./build/* | \
 			./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
 			continue
@@ -218,9 +219,16 @@ else
 	source_dir=stacks/$stack
 	case $stack in
 	svelte-entries) copy_stack_files stacks/svelte ;;
-	svelte-site)
+	svelte-site | svelte-site-form)
 		copy_stack_files stacks/svelte
 		rm -r src/routes src/lib/server
+		if [ "$stack" = svelte-site-form ]; then
+			copy_stack_files stacks/svelte-site
+			rm nginx.conf
+			cp stacks/svelte/Dockerfile Dockerfile
+			substitute 's#/app/package.json ./#/app/package.json /app/server.js ./#; s#"build/index.js"#"server.js"#' Dockerfile
+			substitute 's#adapter-static#adapter-node#' vite.config.ts
+		fi
 		;;
 	esac
 	copy_stack_files "$source_dir"
@@ -270,7 +278,7 @@ else
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#; s#<title>app</title>#<title>$name</title>#; s#flagDomain = 'app'#flagDomain = '$name'#" \
 			package.json package-lock.json src/routes/+page.svelte src/lib/server/flags.ts
 		;;
-	svelte-entries | svelte-site)
+	svelte-entries | svelte-site | svelte-site-form)
 		rm -f src/lib/server/flags.ts src/lib/server/flags.test.ts
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#" package.json package-lock.json
 		;;
@@ -316,6 +324,9 @@ EOF
 		if [ "$stack" = svelte-entries ]; then
 			sed 's/^/            /' "$source_dir/registration-env.yaml" >"$work/registration-env.yaml"
 			replace registrations deploy/deployment.yaml "$work/registration-env.yaml"
+		elif [ "$stack" = svelte-site-form ]; then
+			sed 's/^/            /' "$source_dir/contact-env.yaml" >"$work/contact-env.yaml"
+			replace registrations deploy/deployment.yaml "$work/contact-env.yaml"
 		elif [ -f deploy/deployment.yaml ]; then
 			drop registrations deploy/deployment.yaml
 		fi
@@ -324,6 +335,26 @@ EOF
 		if [ "$stack" = svelte-site ]; then
 			backing=drop
 			rm deploy/cluster.yaml deploy/secretstore.yaml deploy/externalsecret.yaml
+		elif [ "$stack" = svelte-site-form ]; then
+			# The form needs the sign-in for its mail server, and still no database.
+			backing=drop
+			rm deploy/cluster.yaml
+			keep backing-services deploy/kustomization.yaml
+			rewrite deploy/kustomization.yaml '!/^  - cluster\.yaml/'
+			# shellcheck disable=SC2016
+			rewrite deploy/externalsecret.yaml '
+				/secretKey: EXAMPLE_KEY/ { sub(/EXAMPLE_KEY/, "smtp-user") }
+				/property: example_key/ {
+					sub(/example_key/, "smtp_user")
+					print
+					print "    - secretKey: smtp-password"
+					print "      remoteRef:"
+					print path
+					print "        property: smtp_password"
+					next
+				}
+				/^        key: / { path = $0 }
+				{ print }'
 		fi
 		for file in deploy/kustomization.yaml deploy/networkpolicy.yaml deploy/deployment.yaml; do
 			[ ! -f "$file" ] || "$backing" backing-services "$file"

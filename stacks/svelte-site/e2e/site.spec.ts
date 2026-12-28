@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { absolute, draft, languages, pageIds, pages, shareImage } from '../src/lib/site';
@@ -109,8 +110,8 @@ test('an unknown address says so', async ({ page }) => {
 	}
 });
 
-test('the image sends security headers and keeps only named files', async ({ page, request }) => {
-	test.skip(!image, 'only the image sends headers');
+test('the server sends security headers and keeps only named files', async ({ page, request }) => {
+	test.skip(!image && !existsSync('server.js'), 'the preview of the finished files sends no headers');
 	for (const path of ['/', '/unknown/', '/robots.txt']) {
 		const headers = (await request.get(path)).headers();
 		expect(headers['content-security-policy']).toContain("default-src 'none'");
@@ -118,8 +119,7 @@ test('the image sends security headers and keeps only named files', async ({ pag
 			'x-content-type-options': 'nosniff',
 			'referrer-policy': 'strict-origin-when-cross-origin',
 			'strict-transport-security': 'max-age=31536000',
-			'cache-control': 'no-cache',
-			server: 'nginx'
+			'cache-control': 'no-cache'
 		});
 	}
 	await page.goto('/');
@@ -127,6 +127,6 @@ test('the image sends security headers and keeps only named files', async ({ pag
 	const styles = await request.get(new URL(style ?? '', page.url()).href);
 	expect(styles.headers()['cache-control']).toContain('immutable');
 	const slashless = await request.get('/kontakt', { maxRedirects: 0 });
-	expect(slashless.status()).toBe(301);
-	expect(slashless.headers()['location']).toBe('/kontakt/');
+	expect([301, 308]).toContain(slashless.status());
+	expect(new URL(slashless.headers()['location'], slashless.url()).href).toBe(new URL('/kontakt/', slashless.url()).href);
 });
