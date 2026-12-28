@@ -50,6 +50,7 @@ updates:
       - /stacks/go-job # template
       - /stacks/dotnet # template
       - /stacks/svelte # template
+      - /stacks/svelte-site # template
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
@@ -92,6 +93,7 @@ updates:
     directories: # npm-template-directories
       - /stacks/svelte # template
       - /stacks/svelte-entries # template
+      - /stacks/svelte-site # template
     schedule:
       interval: weekly
     open-pull-requests-limit: 10

@@ -1,13 +1,14 @@
 #!/usr/bin/env sh
 # scaffold.sh — turn a repository created from this template into your application.
 #
-# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|none|manifests> [--tenancy] [name]
+# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|none|manifests> [--tenancy] [name]
 #
 #   go, dotnet, svelte
 #               lay that stack's source, tests, lint config, Dockerfile and CI job
 #               over the template, from stacks/<stack>/.
 #   go-job      a Go job that runs once; --tenancy schedules it as a CronJob.
 #   svelte-entries  a SvelteKit registration form, team list and CSV export.
+#   svelte-site     a SvelteKit website in Danish and English, built to finished files.
 #   none        keep the placeholder CI job and Dockerfile and bring your own stack.
 #   manifests   a platform tenant with no image that publishes only deploy/, such as
 #               Crossplane managed resources. It implies --tenancy.
@@ -31,7 +32,7 @@ fail() {
 }
 
 usage() {
-	sed -n '4,18p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
+	sed -n '4,19p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
 }
 
 stack=''
@@ -62,9 +63,9 @@ if [ -z "$stack" ]; then
 	exit 1
 fi
 case $stack in
-go | go-job | dotnet | svelte | svelte-entries | none) ;;
+go | go-job | dotnet | svelte | svelte-entries | svelte-site | none) ;;
 manifests) tenancy=1 ;;
-*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, none or manifests" ;;
+*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-site, none or manifests" ;;
 esac
 
 name=${name:-$(basename -- "$repo_root")}
@@ -178,7 +179,7 @@ go-job)
 	package_stack=go
 	rm -r deploy
 	;;
-svelte-entries) package_stack=svelte ;;
+svelte-entries | svelte-site) package_stack=svelte ;;
 esac
 
 copy_stack_files() (
@@ -215,12 +216,18 @@ EOF
 	replace stack AGENTS.md "$work/agents-stack.md"
 else
 	source_dir=stacks/$stack
-	[ "$stack" != svelte-entries ] || copy_stack_files stacks/svelte
+	case $stack in
+	svelte-entries) copy_stack_files stacks/svelte ;;
+	svelte-site)
+		copy_stack_files stacks/svelte
+		rm -r src/routes src/lib/server
+		;;
+	esac
 	copy_stack_files "$source_dir"
 
 	# The stack's CI job is everything after `jobs:` in its ci-job.yaml.
 	awk 'found { print } /^jobs:$/ { found = 1 }' "stacks/$package_stack/.github/workflows/ci-job.yaml" >"$work/job.yaml"
-	[ "$stack" != svelte-entries ] || sed 's/^/      /' "$source_dir/browser-steps.yaml" >>"$work/job.yaml"
+	[ ! -f "$source_dir/browser-steps.yaml" ] || sed 's/^/      /' "$source_dir/browser-steps.yaml" >>"$work/job.yaml"
 	replace stack "$ci" "$work/job.yaml"
 	# Insert the fragment body under the existing Stack heading.
 	tail -n +3 "$source_dir/AGENTS.fragment.md" >"$work/agents-stack.md"
@@ -263,8 +270,8 @@ else
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#; s#<title>app</title>#<title>$name</title>#; s#flagDomain = 'app'#flagDomain = '$name'#" \
 			package.json package-lock.json src/routes/+page.svelte src/lib/server/flags.ts
 		;;
-	svelte-entries)
-		rm src/lib/server/flags.ts src/lib/server/flags.test.ts
+	svelte-entries | svelte-site)
+		rm -f src/lib/server/flags.ts src/lib/server/flags.test.ts
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#" package.json package-lock.json
 		;;
 	esac
@@ -312,13 +319,22 @@ EOF
 		elif [ -f deploy/deployment.yaml ]; then
 			drop registrations deploy/deployment.yaml
 		fi
+		# A website of finished files needs no database and no secrets.
+		backing=keep
+		if [ "$stack" = svelte-site ]; then
+			backing=drop
+			rm deploy/cluster.yaml deploy/secretstore.yaml deploy/externalsecret.yaml
+		fi
+		for file in deploy/kustomization.yaml deploy/networkpolicy.yaml deploy/deployment.yaml; do
+			[ ! -f "$file" ] || "$backing" backing-services "$file"
+		done
 		sh scripts/rename-placeholders.sh "$name"
 	fi
 else
 	drop tenancy "$ci"
 	drop tenancy "$dependabot"
 	drop tenancy AGENTS.md
-	rm -rf deploy Dockerfile .dockerignore renovate.json .github/workflows/cd.yaml
+	rm -rf deploy Dockerfile .dockerignore nginx.conf renovate.json .github/workflows/cd.yaml
 	# Keep template-sync from bringing the removed tenant plumbing back.
 	cat >>.templatesyncignore <<'EOF'
 

@@ -47,7 +47,7 @@ ignored() {
 
 # markers_in <file> — print every scaffold marker left in a file.
 markers_in() {
-	grep -nE '(#|<!--) (stack|tenancy|template|lint|image|manifests|dependabot-(go|dotnet|svelte)):(begin|end)| # (tenancy|template|lint|image|manifests)$' "$1" || true
+	grep -nE '(#|<!--) (stack|tenancy|template|lint|image|manifests|backing-services|dependabot-(go|dotnet|svelte)):(begin|end)| # (tenancy|template|lint|image|manifests)$' "$1" || true
 }
 
 printf '# Project instructions\n\n@AGENTS.md\n' | cmp -s - "$repo_root/CLAUDE.md" ||
@@ -164,6 +164,10 @@ check_tenancy() {
 			(has("livenessProbe") or has("readinessProbe") or has("startupProbe") | not))
 		' "$work/job-rendered.json" >/dev/null || fail "$label: CronJob has the wrong name, image or probes"
 	else
+		for file in kustomization networkpolicy deployment; do
+			left=$(markers_in "$dir/deploy/$file.yaml")
+			[ -z "$left" ] || fail "$label: scaffold markers left in deploy/$file.yaml: $left"
+		done
 		grep -q "name: demo-app$" "$dir/deploy/deployment.yaml" ||
 			fail "$label: deploy/ was not renamed to the application"
 		grep -q 'REPLACE_ME' "$dir/deploy/deployment.yaml" &&
@@ -178,7 +182,7 @@ check_tenancy() {
 
 check_plain() {
 	dir=$1
-	for path in $tenant_only .dockerignore; do
+	for path in $tenant_only .dockerignore nginx.conf; do
 		[ ! -e "$dir/$path" ] || fail "$label: tenant $path was not removed"
 	done
 	for path in .github/workflows/cd.yaml renovate.json; do
@@ -283,6 +287,29 @@ check_svelte_entries() {
 	fi
 }
 
+check_svelte_site() {
+	dir=$1
+	check_svelte "$dir"
+	for path in docs/WEBSITE.md src/lib/site.ts src/lib/pages/Privacy.svelte static/favicon.svg playwright.config.ts; do
+		[ -f "$dir/$path" ] || fail "$label: website file $path is missing"
+	done
+	for path in src/lib/server src/routes/+page.svelte src/routes/+page.server.ts; do
+		[ ! -e "$dir/$path" ] || fail "$label: $path belongs to a stack with a server"
+	done
+	yq -e '.jobs.stack.steps[] | select((.run // "") | contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
+		fail "$label: the scaffold has no browser tests in CI"
+	if [ -d "$dir/deploy" ]; then
+		[ -f "$dir/nginx.conf" ] || fail "$label: the image has no server configuration"
+		kubectl kustomize "$dir/deploy" >"$work/website-render.yaml"
+		kinds=$(yq eval-all '[.kind] | sort | join(",")' "$work/website-render.yaml")
+		[ "$kinds" = CiliumNetworkPolicy,Deployment,HTTPRoute,PodDisruptionBudget,Service ] ||
+			fail "$label: a website needs no database and no secrets, but deploy/ has $kinds"
+		grep -q 'DATABASE_URL\|cnpg' "$work/website-render.yaml" &&
+			fail "$label: deploy/ still refers to a database"
+	fi
+	true
+}
+
 check_none() {
 	dir=$1
 	[ "$(yq eval '.jobs.stack.name' "$dir/.github/workflows/ci.yaml")" = Stack ] ||
@@ -319,7 +346,7 @@ check_manifests() {
 		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
 }
 
-for stack in go go-job dotnet svelte svelte-entries none; do
+for stack in go go-job dotnet svelte svelte-entries svelte-site none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
 		dir=$work/$stack-$mode/demo-app
@@ -337,6 +364,7 @@ for stack in go go-job dotnet svelte svelte-entries none; do
 		case $stack in
 		go-job) check_go_job "$dir" ;;
 		svelte-entries) check_svelte_entries "$dir" ;;
+		svelte-site) check_svelte_site "$dir" ;;
 		*) "check_$stack" "$dir" ;;
 		esac
 		echo "ok: $label"
@@ -439,4 +467,4 @@ fi
 grep -q 'already scaffolded' "$work/out" || fail "a second run was refused for the wrong reason"
 echo "ok: refuses a second run"
 
-echo "PASS: scaffold (9 combinations, explicit name and refusals)"
+echo "PASS: scaffold (15 combinations, explicit name and refusals)"
