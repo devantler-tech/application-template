@@ -126,7 +126,7 @@ check_common() {
 		[ "$(yq eval -r '.ignore[]' "$dir/.jscpd.json")" = "$copy_paste_ignores" ] ||
 		fail "$label: .jscpd.json is missing or may leave workflows out of the copy-paste check"
 	# Go is linted by the shared Go validator; every other stack calls the shared lint job.
-	if [ "$stack" = go ]; then
+	if [ "$stack" = go ] || [ "$stack" = go-job ]; then
 		yq eval -e '.jobs | has("lint") | not' "$dir/.github/workflows/ci.yaml" >/dev/null ||
 			fail "$label: a Go application lints twice"
 	else
@@ -151,10 +151,24 @@ check_tenancy() {
 	# shellcheck disable=SC2016
 	grep -Fq 'build the tenant image and render `deploy/` before merge' "$dir/AGENTS.md" ||
 		fail "$label: AGENTS.md lost the delivery-input invariant"
-	grep -q "name: demo-app$" "$dir/deploy/deployment.yaml" ||
-		fail "$label: deploy/ was not renamed to the application"
-	grep -q 'REPLACE_ME' "$dir/deploy/deployment.yaml" &&
-		fail "$label: deploy/ still carries a placeholder image"
+	if [ "$stack" = go-job ]; then
+		rendered="$work/job-rendered.yaml"
+		kubectl kustomize "$dir/deploy" >"$rendered"
+		yq eval-all -o=json '[.]' "$rendered" >"$work/job-rendered.json"
+		jq -e 'length == 1 and .[0].kind == "CronJob"' "$work/job-rendered.json" >/dev/null ||
+			fail "$label: expected exactly one CronJob"
+		jq -e '
+			.[0] | .metadata.name == "demo-app" and
+			(.spec.jobTemplate.spec.template.spec.containers[0] | .name == "demo-app" and
+			.image == "ghcr.io/devantler-tech/demo-app:0.0.0" and
+			(has("livenessProbe") or has("readinessProbe") or has("startupProbe") | not))
+		' "$work/job-rendered.json" >/dev/null || fail "$label: CronJob has the wrong name, image or probes"
+	else
+		grep -q "name: demo-app$" "$dir/deploy/deployment.yaml" ||
+			fail "$label: deploy/ was not renamed to the application"
+		grep -q 'REPLACE_ME' "$dir/deploy/deployment.yaml" &&
+			fail "$label: deploy/ still carries a placeholder image"
+	fi
 	# The scaffolded gate must satisfy the same contract as the template's own.
 	sh "$repo_root/scripts/tenant-ci-contract.test.sh" --validate \
 		"$dir/.github/workflows/ci.yaml" "$repo_root/.github/workflows/validate-scaffold.yaml" \
@@ -172,7 +186,7 @@ check_plain() {
 			fail "$label: .templatesyncignore does not keep the removed $path out"
 	done
 	expected=stack,lint,ci-required-checks
-	[ "$stack" != go ] || expected=stack,ci-required-checks
+	case $stack in go | go-job) expected=stack,ci-required-checks ;; esac
 	[ "$(yq eval '.jobs | keys | join(",")' "$dir/.github/workflows/ci.yaml")" = "$expected" ] ||
 		fail "$label: ci.yaml should hold only $expected"
 	yq eval -e '[.updates[] | select(."package-ecosystem" == "docker")] | length == 0' \
@@ -194,14 +208,24 @@ check_dependabot_policy() {
 check_go() {
 	dir=$1
 	grep -qx 'module github.com/devantler-tech/demo-app' "$dir/go.mod" || fail "$label: go.mod was not renamed"
-	grep -rq 'github.com/devantler-tech/app' "$dir/go.mod" "$dir/main.go" "$dir/internal" "$dir/.golangci.yml" &&
-		fail "$label: the placeholder module path is left"
+	if [ "$stack" = go ]; then
+		grep -rq 'github.com/devantler-tech/app' "$dir/main.go" "$dir/internal" &&
+			fail "$label: the placeholder module path is left in the Go server"
+	fi
 	grep -q 'github.com/devantler-tech/demo-app$' "$dir/.golangci.yml" ||
 		fail "$label: the depguard allowlist does not name the module"
 	yq eval -e '.jobs.stack.uses | test("^devantler-tech/\\.github/\\.github/workflows/validate-go-project\\.yaml@[0-9a-f]{40}$")' \
 		"$dir/.github/workflows/ci.yaml" >/dev/null || fail "$label: the Go job does not call the pinned shared validator"
 	check_dependabot_policy "$dir" gomod
 	grep -q '^- Go, ' "$dir/AGENTS.md" || fail "$label: AGENTS.md does not describe the Go stack"
+}
+
+check_go_job() {
+	dir=$1
+	check_go "$dir"
+	for path in main.go main_test.go docs/SCHEDULED-JOBS.md; do
+		[ -f "$dir/$path" ] || fail "$label: $path is missing"
+	done
 }
 
 check_dotnet() {
@@ -276,7 +300,7 @@ check_manifests() {
 		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
 }
 
-for stack in go dotnet svelte none; do
+for stack in go go-job dotnet svelte none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
 		dir=$work/$stack-$mode/demo-app
@@ -291,7 +315,10 @@ for stack in go dotnet svelte none; do
 			check_plain "$dir"
 		fi
 		check_common "$dir"
-		"check_$stack" "$dir"
+		case $stack in
+		go-job) check_go_job "$dir" ;;
+		*) "check_$stack" "$dir" ;;
+		esac
 		echo "ok: $label"
 	done
 done
@@ -367,6 +394,8 @@ refuse 'an extra argument' "unexpected argument 'extra'" go name extra
 refuse 'an invalid name' "'My_App' is not a valid DNS-1123 label" go My_App
 long_name=$(printf 'a%.0s' $(seq 64))
 refuse 'a name longer than 63 characters' "'$long_name' is not a valid DNS-1123 label" go --tenancy "$long_name"
+long_job_name=$(printf 'a%.0s' $(seq 53))
+refuse 'a CronJob name longer than 52 characters' "'$long_job_name' is too long for a CronJob" go-job --tenancy "$long_job_name"
 refuse 'a name of two lines' 'is not a valid DNS-1123 label' go 'demo
 app'
 refuse 'a name ending in a newline' 'is not a valid DNS-1123 label' go 'demo-app

@@ -28,10 +28,10 @@ jobs:
       - name: 📦 Publish signed application
         id: publish
         uses: devantler-tech/.github/actions/publish-app@f5aaec85abc35059317b5063d8657817b54f4321 # v28.0.3
-        # A tenant with a Dockerfile builds its image and pins it into its Deployment. A
+        # A tenant with a Dockerfile builds its image and pins it into its workload. A
         # tenant without one, such as a set of Crossplane managed resources, publishes
         # deploy/ alone.
         with:
           mode: ${{ hashFiles('Dockerfile') != '' && 'deployment' || 'manifests' }}
           app-name: ${{ hashFiles('Dockerfile') != '' && github.event.repository.name || '' }}
-          app-manifest: ${{ hashFiles('Dockerfile') != '' && (hashFiles('deploy/base/deployment.yaml') != '' && 'base/deployment.yaml' || 'deployment.yaml') || '' }}
+          app-manifest: ${{ hashFiles('Dockerfile') != '' && (hashFiles('deploy/base/deployment.yaml') != '' && 'base/deployment.yaml' || hashFiles('deploy/deployment.yaml') != '' && 'deployment.yaml' || hashFiles('deploy/cronjob.yaml') != '' && 'cronjob.yaml' || 'deployment.yaml') || '' }}
