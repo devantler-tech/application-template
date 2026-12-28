@@ -44,7 +44,7 @@ jobs:
       contents: read
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@b7f46b0ced57bb5b1aba7627a9a1879a7a6f19e7 # v28.6.1
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
       # Go tenants drop the lint job, so cd.yaml's publication queue is checked here for every stack.
       - name: Validate concurrency queues
         run: bash scripts/validate-workflow-queues.sh
@@ -77,7 +77,7 @@ jobs:
       contents: read # checkout only; tenant code runs without secrets or write authority
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@b7f46b0ced57bb5b1aba7627a9a1879a7a6f19e7 # v28.6.1
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
       # image:begin
       - name: 🐳 Build tenant image
         run: docker build --tag tenant-delivery-check .
@@ -169,7 +169,7 @@ jobs:
       # Every result in `needs` is consumed, so a job listed there can never be left out.
       - name: 📊 Require all CI checks to pass
         id: ci-checks
-        uses: devantler-tech/.github/actions/aggregate-job-checks@b7f46b0ced57bb5b1aba7627a9a1879a7a6f19e7 # v28.6.1
+        uses: devantler-tech/.github/actions/aggregate-job-checks@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
         with:
           check-workflow-startup: "true"
           job-results: ${{ join(needs.*.result, ' ') }}
