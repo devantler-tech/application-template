@@ -1,0 +1,10 @@
+- name: ORIGIN
+  value: https://REPLACE_ME.platform.devantler.tech
+- name: TEAM_ACCESS_KEY
+  valueFrom:
+    secretKeyRef:
+      name: app-secrets
+      key: team-access-key
+      optional: true
+- name: ENTRY_RETENTION_DAYS
+  value: "90"

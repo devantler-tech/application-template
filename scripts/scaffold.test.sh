@@ -199,8 +199,8 @@ check_dependabot_policy() {
 	config=$1/.github/dependabot.yml
 	ecosystem=$2
 	filter=".updates[] | select(.\"package-ecosystem\" == \"$ecosystem\")"
-	expected=$(yq eval -o=json "$filter | .directory = \"/\"" "$repo_root/.github/dependabot.yml")
-	actual=$(yq eval -o=json "$filter" "$config")
+	expected=$(yq eval -o=json "$filter | .directory = \"/\" | del(.directories) | sort_keys(..)" "$repo_root/.github/dependabot.yml")
+	actual=$(yq eval -o=json "$filter | sort_keys(..)" "$config")
 	[ -n "$expected" ] && [ "$actual" = "$expected" ] ||
 		fail "$label: the $ecosystem policy must match the template and use the application root"
 }
@@ -255,13 +255,32 @@ check_svelte() {
 	done
 	[ "$(jq -r '.packages[""].name' "$dir/package-lock.json")" = demo-app ] ||
 		fail "$label: the lockfile's root package was not renamed"
-	grep -q "flagDomain = 'demo-app'" "$dir/src/lib/server/flags.ts" || fail "$label: the flag domain was not renamed"
-	grep -q '<title>demo-app</title>' "$dir/src/routes/+page.svelte" || fail "$label: the page title was not renamed"
+	if [ "$stack" = svelte ]; then
+		grep -q "flagDomain = 'demo-app'" "$dir/src/lib/server/flags.ts" || fail "$label: the flag domain was not renamed"
+		grep -q '<title>demo-app</title>' "$dir/src/routes/+page.svelte" || fail "$label: the page title was not renamed"
+	fi
 	grep -qx 'node_modules/' "$dir/.gitignore" || fail "$label: node_modules is not ignored"
 	yq eval -e '.jobs.stack.name == "SvelteKit"' "$dir/.github/workflows/ci.yaml" >/dev/null ||
 		fail "$label: ci.yaml does not run the SvelteKit job"
 	check_dependabot_policy "$dir" npm
 	grep -q '^- TypeScript, SvelteKit' "$dir/AGENTS.md" || fail "$label: AGENTS.md does not describe the SvelteKit stack"
+}
+
+check_svelte_entries() {
+	dir=$1
+	check_svelte "$dir"
+	for path in docs/REGISTRATIONS.md src/routes/team/export/+server.ts playwright.config.ts compose.yaml; do
+		[ -f "$dir/$path" ] || fail "$label: registration file $path is missing"
+	done
+	yq -e '.jobs.stack.steps[] | select((.run // "") | contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
+		fail "$label: the scaffold has no browser tests in CI"
+	if [ -d "$dir/deploy" ]; then
+		kubectl kustomize "$dir/deploy" >"$work/registration-render.yaml"
+		yq eval -e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].env[]
+			| select(.name == "ORIGIN") | .value == "https://demo-app.platform.devantler.tech"' \
+			"$work/registration-render.yaml" >/dev/null ||
+			fail "$label: the registrations origin did not render"
+	fi
 }
 
 check_none() {
@@ -300,7 +319,7 @@ check_manifests() {
 		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
 }
 
-for stack in go go-job dotnet svelte none; do
+for stack in go go-job dotnet svelte svelte-entries none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
 		dir=$work/$stack-$mode/demo-app
@@ -317,6 +336,7 @@ for stack in go go-job dotnet svelte none; do
 		check_common "$dir"
 		case $stack in
 		go-job) check_go_job "$dir" ;;
+		svelte-entries) check_svelte_entries "$dir" ;;
 		*) "check_$stack" "$dir" ;;
 		esac
 		echo "ok: $label"

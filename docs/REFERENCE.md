@@ -6,7 +6,7 @@ the template locally.
 
 ## What the scaffold changes
 
-`scripts/scaffold.sh <go|go-job|dotnet|svelte|none|manifests> [--tenancy] [name]` runs once in a repository created from
+`scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|none|manifests> [--tenancy] [name]` runs once in a repository created from
 this template. `name` defaults to the checkout's directory name and must be a DNS-1123 label equal
 to the repository name.
 

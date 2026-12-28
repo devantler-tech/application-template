@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: registrations
+      POSTGRES_DB: registrations
+      POSTGRES_PASSWORD: ${REGISTRATIONS_DB_PASSWORD:?Set a local database password in .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - registration-data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - "-h"
+        - 127.0.0.1
+        - "-U"
+        - registrations
+        - "-d"
+        - registrations
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+volumes:
+  registration-data:

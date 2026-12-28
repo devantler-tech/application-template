@@ -27,10 +27,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [go, go-job, dotnet, svelte, none, manifests]
+        stack: [go, go-job, dotnet, svelte, svelte-entries, none, manifests]
     steps:
       - name: 📥 Prepare read-only workspace
         uses: devantler-tech/.github/actions/prepare-read-only-workspace@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
+      - name: ⚙️ Set up Node
+        if: startsWith(matrix.stack, 'svelte')
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: stacks/svelte/.node-version
       - name: 🧩 Scaffold
         env:
           STACK: ${{ matrix.stack }}
@@ -104,13 +109,8 @@ jobs:
           working-directory: ${{ env.APP }}
           github-token: ""
 
-      - name: ⚙️ Set up Node
-        if: matrix.stack == 'svelte'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: ${{ env.APP }}/.node-version
       - name: 🧪 Lint, check, test and build SvelteKit
-        if: matrix.stack == 'svelte'
+        if: startsWith(matrix.stack, 'svelte')
         working-directory: ${{ env.APP }}
         run: |
           set -eu
@@ -118,6 +118,17 @@ jobs:
           npm run lint
           npm run check
           npm test
+          npm run build
+      - name: 🧪 Build the standalone registrations scaffold
+        if: matrix.stack == 'svelte-entries'
+        run: |
+          set -eu
+          plain="${RUNNER_TEMP}/plain-registrations"
+          mkdir -p "${plain}"
+          git archive HEAD | tar -x -C "${plain}"
+          sh "${plain}/scripts/scaffold.sh" svelte-entries demo-app
+          cd "${plain}"
+          npm ci
           npm run build
 
       - name: 🧱 Render manifests
@@ -131,7 +142,7 @@ jobs:
       # The settings deploy/deployment.yaml enforces: non-root user 1000, a
       # read-only root filesystem with a writable /tmp, and no capabilities.
       - name: 🚦 Serve GET /
-        if: matrix.stack != 'manifests' && matrix.stack != 'go-job'
+        if: matrix.stack != 'manifests' && matrix.stack != 'go-job' && matrix.stack != 'svelte-entries'
         run: |
           set -eu
           docker run --detach --name demo-app --read-only --tmpfs /tmp \
@@ -158,6 +169,36 @@ jobs:
           }
           printf '%s\n' "${output}"
           grep -E 'transfer complete.*records=1$' <<<"${output}"
+      - name: 🚦 Test the registration image with PostgreSQL
+        if: matrix.stack == 'svelte-entries'
+        working-directory: ${{ env.APP }}
+        env:
+          REGISTRATIONS_DB_PASSWORD: registration-fixture
+          PGHOST: 127.0.0.1
+          PGPORT: "55432"
+          PGUSER: registrations
+          PGDATABASE: registrations
+          TEAM_ACCESS_KEY: "1234567890123456789012345678901234567890123"
+          REGISTRATION_BASE_URL: http://127.0.0.1:3000
+        run: |
+          set -eu
+          export PGPASSWORD="${REGISTRATIONS_DB_PASSWORD}"
+          docker compose --project-name registrations up -d --wait db
+          docker run --detach --name demo-app --network registrations_default --read-only --tmpfs /tmp \
+            --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
+            --env PGHOST=db --env PGPORT=5432 --env PGUSER --env PGDATABASE --env PGPASSWORD \
+            --env ORIGIN="${REGISTRATION_BASE_URL}" --env TEAM_ACCESS_KEY \
+            --publish 127.0.0.1:3000:3000 demo-app
+          for _ in $(seq 1 30); do
+            if curl --fail --silent "${REGISTRATION_BASE_URL}/" >/dev/null; then
+              npm exec -- playwright install --with-deps chromium
+              npm run test:browser
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs demo-app
+          exit 1
 
   validate-stacks:
     name: Validate Stacks
