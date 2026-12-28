@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { languages, type Post } from './site.ts';
+import { languages, posts as shownPosts, type Post } from './site.ts';
 
 const newsFile = fileURLToPath(new URL('news.json', import.meta.url));
 const pictureFolder = fileURLToPath(new URL('../../static/nyheder/', import.meta.url));
@@ -18,6 +18,8 @@ const maximumAddress = 200;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown, limit: number): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= limit;
+// All times look the same, so the later one also comes later in the alphabet.
+const isTime = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(value);
 const isDay = (value: unknown): value is string =>
 	typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
 
@@ -31,7 +33,7 @@ export function readPosts(list: unknown): Post[] {
 		if (taken.has(entry.id)) throw wrong('the same address as another post');
 		taken.add(entry.id);
 		if (!isDay(entry.date)) throw wrong('no real date');
-		const { picture, texts: written } = entry;
+		const { picture, saved, texts: written } = entry;
 		if (picture !== undefined && (typeof picture !== 'string' || !fetchedPicture.test(picture))) throw wrong('a picture with a name the site can\'t use');
 		const read = (language: string) => {
 			const text = isRecord(written) ? written[language] : undefined;
@@ -40,13 +42,17 @@ export function readPosts(list: unknown): Post[] {
 			if (!isText(text.picture, 300)) throw wrong(`no words in "${language}" for its picture`);
 			return { title: text.title, text: text.text, picture: text.picture };
 		};
-		return { id: entry.id, date: entry.date, ...(picture === undefined ? {} : { picture: `/nyheder/${picture}` }), texts: Object.fromEntries(languages.map((language) => [language, read(language)])) as Post['texts'] };
+		return { id: entry.id, date: entry.date, ...(isTime(saved) ? { saved } : {}), ...(picture === undefined ? {} : { picture: `/nyheder/${picture}` }), texts: Object.fromEntries(languages.map((language) => [language, read(language)])) as Post['texts'] };
 	});
 }
 
-export async function fetchPosts(address: string): Promise<Post[]> {
-	if (new URL(address).protocol !== 'https:') throw new Error('the address must start with https://');
-	const answer = await fetch(address, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+/** Fetches the posts, and tells the address how new the newest post is that the site shows already. */
+export async function fetchPosts(address: string, shown: Post[]): Promise<Post[]> {
+	const place = new URL(address);
+	if (place.protocol !== 'https:') throw new Error('the address must start with https://');
+	const newest = shown.flatMap(({ saved }) => saved ?? []).toSorted().at(-1);
+	if (newest !== undefined) place.searchParams.set('shown', newest);
+	const answer = await fetch(place, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
 	if (!answer.ok) throw new Error(`the address answered ${answer.status}`);
 	const body = await answer.text();
 	if (body.length > maximumSize) throw new Error('the answer is too large');
@@ -79,7 +85,7 @@ export async function fetchPictures(address: string, posts: Post[], folder: stri
 
 if (import.meta.main) {
 	const address = process.argv[2] ?? '';
-	const posts = await fetchPosts(address);
+	const posts = await fetchPosts(address, shownPosts);
 	await fetchPictures(address, posts, pictureFolder);
 	writeFileSync(newsFile, JSON.stringify(posts, null, '\t') + '\n');
 	console.log(`news.json has ${posts.length} posts`);
