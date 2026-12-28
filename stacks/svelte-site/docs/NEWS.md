@@ -35,6 +35,18 @@ when something is wrong with it.
 A post is shown exactly as it is written. HTML in it is shown as text, so a post can't run a script or load
 anything from another website.
 
+## Fetch the posts from an address
+
+The posts can also come from another system, such as our customer portal, where the customer writes them:
+
+```sh
+npm run news -- https://example.com/news
+```
+
+The command replaces `src/lib/news.json` with the list at that address. The list looks like the one above, without
+pictures. If a single post can't be shown, or the address doesn't answer, the command fails and the file stays as it
+was. An empty list removes every post, so don't also write posts by hand.
+
 ## Before the first post
 
 Replace the title and the description of `news` in `src/lib/site.ts`. They still say `Pladsholder`.
@@ -44,8 +56,8 @@ Replace the title and the description of `news` in `src/lib/site.ts`. They still
 Make a fresh site from the [application template](https://github.com/devantler-tech/application-template) beside
 your own, and copy these files from it:
 
-- `src/lib/news.json`, `src/lib/pages/News.svelte` and this page
+- `src/lib/news.json`, `src/lib/fetch-news.ts`, `src/lib/fetch-news.test.ts`, `src/lib/pages/News.svelte` and this page
 - `src/routes/[...path]/`, `src/routes/sitemap.xml/`, `src/lib/site.test.ts` and `e2e/site.spec.ts`
 
-Then take `Post`, `posts`, `pageIds`, `news`, `sitePages` and `findPage` from its `src/lib/site.ts`. Pages the site
-has added itself go back into `pageIds` and `contents`.
+Copy the `news` command from its `package.json`. Then take `Post`, `posts`, `pageIds`, `news`, `sitePages` and
+`findPage` from its `src/lib/site.ts`. Pages the site has added itself go back into `pageIds` and `contents`.
