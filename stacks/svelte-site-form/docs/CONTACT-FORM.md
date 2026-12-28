@@ -10,7 +10,7 @@ renew, and the customer's DNS stays as it is.
 
 1. **Declare the sender.** Follow [Sending email](https://github.com/devantler-tech/platform/blob/main/docs/TENANTS.md)
    in the platform's guide. It takes two short files, and they name the mailbox that gets the messages.
-2. **Set the mailbox here.** Write the same address as `CONTACT_TO` in `deploy/deployment-contact-patch.yaml`.
+2. **Set the mailbox here.** Write the same address as `CONTACT_TO` in `deploy/contact-form-patch.yaml`.
    Amazon refuses mail to any other address.
 3. **Check the address of the site.** `ORIGIN` must be the address visitors use, such as
    `https://example.com`. The form is refused when it is wrong.
@@ -73,6 +73,6 @@ scripts/scaffold.sh svelte-site-form --tenancy <name of the site>
 3. Copy `dependencies`, the packages the site doesn't have, and the `start` and `serve:test` scripts from
    `package.json`. Use `serve:test` as the command in `playwright.config.ts`. Then run
    `npm uninstall @sveltejs/adapter-static`.
-4. Copy `deploy/serviceaccount.yaml` and `deploy/deployment-contact-patch.yaml`, and list them in
+4. Copy `deploy/serviceaccount.yaml` and `deploy/contact-form-patch.yaml`, and list them in
    `deploy/kustomization.yaml` as the fresh site does.
 5. Set it up as above, and run the checks.

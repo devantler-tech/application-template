@@ -339,7 +339,9 @@ EOF
 			cat >>deploy/kustomization.yaml <<'EOF'
   - serviceaccount.yaml # signs in to send mail, see docs/CONTACT-FORM.md
 patches:
-  - path: deployment-contact-patch.yaml
+  - path: contact-form-patch.yaml
+    target:
+      kind: Deployment
 EOF
 		fi
 		for file in deploy/kustomization.yaml deploy/networkpolicy.yaml deploy/deployment.yaml; do
