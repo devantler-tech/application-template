@@ -36,16 +36,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: stacks/svelte/.node-version
-      - name: Generate the registrations lockfile
-        if: matrix.stack == 'svelte-entries'
-        working-directory: stacks/svelte-entries
-        run: |
-          set -euo pipefail
-          npm install --package-lock-only --ignore-scripts
-          jq -e '[.packages[] | .resolved // empty] | all(test("^https://registry\\.npmjs\\.org/[a-zA-Z0-9.@_/%+~-]+$"))' package-lock.json >/dev/null
-          echo 'BEGIN REGISTRATIONS LOCKFILE'
-          gzip -n -c package-lock.json | base64 -w 76
-          echo 'END REGISTRATIONS LOCKFILE'
       - name: 🧩 Scaffold
         env:
           STACK: ${{ matrix.stack }}
@@ -55,9 +45,6 @@ jobs:
           echo "APP=${APP}" >>"${GITHUB_ENV}"
           mkdir -p "${APP}"
           git archive HEAD | tar -x -C "${APP}"
-          if [ "${STACK}" = svelte-entries ]; then
-            cp stacks/svelte-entries/package-lock.json "${APP}/stacks/svelte-entries/package-lock.json"
-          fi
           sh "${APP}/scripts/scaffold.sh" "${STACK}" --tenancy demo-app
           # A repository, as the application would be: MegaLinter reads .gitignore through git.
           git -C "${APP}" init -q
@@ -139,7 +126,6 @@ jobs:
           plain="${RUNNER_TEMP}/plain-registrations"
           mkdir -p "${plain}"
           git archive HEAD | tar -x -C "${plain}"
-          cp stacks/svelte-entries/package-lock.json "${plain}/stacks/svelte-entries/package-lock.json"
           sh "${plain}/scripts/scaffold.sh" svelte-entries demo-app
           cd "${plain}"
           npm ci

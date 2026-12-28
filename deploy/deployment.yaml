@@ -94,6 +94,8 @@ spec:
           ports:
             - containerPort: 3000
           env:
+            # registrations:begin
+            # registrations:end
             - name: PORT
               value: "3000"
             # Example: database URL from the CloudNativePG-generated secret

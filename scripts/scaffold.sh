@@ -186,7 +186,7 @@ copy_stack_files() (
 	# Fragments are merged into their owning files below; local build output stays behind.
 	(cd "$source_dir" && find . -type f) | while IFS= read -r file; do
 		case $file in
-		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | \
+		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | \
 			*/bin/* | */obj/* | */TestResults/* | */node_modules/* | */.svelte-kit/* | ./build/* | \
 			./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
 			continue
@@ -266,10 +266,6 @@ else
 	svelte-entries)
 		rm src/lib/server/flags.ts src/lib/server/flags.test.ts
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#" package.json package-lock.json
-		cat >>deploy/kustomization.yaml <<'EOF'
-patches:
-  - path: registration-env.yaml
-EOF
 		;;
 	esac
 fi
@@ -310,6 +306,11 @@ EOF
 			keep image "$file"
 			drop manifests "$file"
 		done
+		if [ "$stack" = svelte-entries ]; then
+			replace registrations deploy/deployment.yaml "$source_dir/registration-env.yaml"
+		elif [ -f deploy/deployment.yaml ]; then
+			drop registrations deploy/deployment.yaml
+		fi
 		sh scripts/rename-placeholders.sh "$name"
 	fi
 else

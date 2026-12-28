@@ -20,7 +20,7 @@ Visit the address printed by Vite, submit a test registration and follow **Team 
 ## Configure a tenant
 
 The platform scaffold already supplies PostgreSQL. Set `ORIGIN` in
-`deploy/registration-env.yaml` to the app's public HTTPS origin and place the
+`deploy/deployment.yaml` to the app's public HTTPS origin and place the
 generated team key under `team-access-key` in the tenant Secret named in that patch.
 The adapter uses the configured origin to check form submissions.
 [SvelteKit Node adapter](https://svelte.dev/docs/kit/adapter-node#origin-protocol-header-host-header-and-port-header)
