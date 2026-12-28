@@ -65,6 +65,9 @@ jobs:
       - name: Validate scaffold concurrency queues
         working-directory: ${{ env.APP }}
         run: bash scripts/validate-workflow-queues.sh
+      - name: Retry lost schema downloads
+        if: "!startsWith(matrix.stack, 'go')"
+        uses: devantler-tech/.github/.github/actions/retry-schema-downloads@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
       - name: 🧹 Lint the scaffold
         if: "!startsWith(matrix.stack, 'go')"
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0

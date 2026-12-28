@@ -23,6 +23,8 @@ jobs:
         run: bash scripts/validate-workflow-queues.sh
       - name: Require zero copy-paste findings
         uses: devantler-tech/.github/.github/actions/require-zero-jscpd@d31bec4382d369830bd2531fe39b058fe8407953 # Protected zero-duplication gate
+      - name: Retry lost schema downloads
+        uses: devantler-tech/.github/.github/actions/retry-schema-downloads@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
       # Use a complete report to include any advisory findings in the verdict.
       - name: 🧹 MegaLinter
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
