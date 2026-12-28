@@ -1,18 +1,31 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchPosts, readPosts } from './fetch-news.js';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchPictures, fetchPosts, readPosts } from './fetch-news.js';
 
 const post = {
 	id: 'vi-aabner',
 	date: '2027-01-05',
 	texts: { da: { title: 'Vi åbner', text: 'Første afsnit.\n\nAndet afsnit.' }, en: { title: 'We open', text: 'One <b>paragraph</b>.' } }
 };
+const pictureName = 'vi-aabner-0123456789ab.jpg';
+const illustrated = {
+	...post,
+	picture: pictureName,
+	texts: { da: { ...post.texts.da, picture: 'Butikken set fra gaden' }, en: { ...post.texts.en, picture: 'The shop from the street' } }
+};
 const withText = (text: object) => ({ ...post, texts: { ...post.texts, en: text } });
 
 describe('the fetched posts', () => {
 	it('are kept as they are written, without anything else in the list', () => {
-		const extra = { ...post, picture: 'https://example.com/a.png', texts: { ...post.texts, de: { title: 'Wir öffnen', text: 'Ein Absatz.' } } };
+		const extra = { ...post, author: 'Somebody', texts: { ...post.texts, de: { title: 'Wir öffnen', text: 'Ein Absatz.' } } };
 		expect(readPosts([extra])).toEqual([post]);
 		expect(readPosts([])).toEqual([]);
+	});
+
+	it('show their picture from the site itself', () => {
+		expect(readPosts([illustrated])).toEqual([{ ...illustrated, picture: `/nyheder/${pictureName}` }]);
 	});
 
 	it.each([
@@ -22,6 +35,9 @@ describe('the fetched posts', () => {
 		['the same address twice', [post, post]],
 		['a day that does not exist', [{ ...post, date: '2027-02-30' }]],
 		['a missing language', [{ ...post, texts: { da: post.texts.da } }]],
+		['a picture from another website', [{ ...illustrated, picture: 'https://example.com/a-0123456789ab.jpg' }]],
+		['a picture that leaves the folder', [{ ...illustrated, picture: '../a-0123456789ab.jpg' }]],
+		['a picture without words in a language', [{ ...illustrated, texts: { ...illustrated.texts, en: post.texts.en } }]],
 		['an empty text', [withText({ title: 'We open', text: ' ' })]],
 		['a title that is too long', [withText({ title: 'a'.repeat(61), text: 'One paragraph.' })]]
 	])('are all refused with %s', (_, list) => {
@@ -45,5 +61,42 @@ describe('the address', () => {
 		await expect(fetchPosts('https://example.com/news')).rejects.toThrow();
 		answerWith('[]');
 		await expect(fetchPosts('http://example.com/news')).rejects.toThrow('https');
+	});
+});
+
+describe('the pictures', () => {
+	const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+	const posts = readPosts([illustrated]);
+	let folder: string;
+	beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), 'pictures-'))));
+	afterEach(() => vi.unstubAllGlobals());
+	const answerWith = (body: Buffer, status = 200) => {
+		const answer = vi.fn<(address: string) => Promise<Response>>(async () => new Response(new Uint8Array(body), { status }));
+		vi.stubGlobal('fetch', answer);
+		return answer;
+	};
+
+	it('are fetched once, and removed with their post', async () => {
+		writeFileSync(join(folder, 'own.jpg'), jpeg);
+		writeFileSync(join(folder, 'old-ba9876543210.jpg'), jpeg);
+		const answer = answerWith(jpeg);
+		await fetchPictures('https://example.com/news', posts, folder);
+		await fetchPictures('https://example.com/news', posts, folder);
+		expect(answer.mock.calls.map(([address]) => address)).toEqual([`https://example.com/news/${pictureName}`]);
+		expect(readFileSync(join(folder, pictureName))).toEqual(jpeg);
+		expect(readdirSync(folder).toSorted()).toEqual(['own.jpg', pictureName]);
+		await fetchPictures('https://example.com/news', [], folder);
+		expect(readdirSync(folder)).toEqual(['own.jpg']);
+	});
+
+	it.each([
+		['is missing', jpeg, 404],
+		['is something else', Buffer.from('<svg></svg>'), 200],
+		['is too heavy', Buffer.concat([jpeg, Buffer.alloc(200_000)]), 200]
+	])('leave the folder as it was when one %s', async (_, body, status) => {
+		writeFileSync(join(folder, 'old-ba9876543210.jpg'), jpeg);
+		answerWith(body, status);
+		await expect(fetchPictures('https://example.com/news', posts, folder)).rejects.toThrow(pictureName);
+		expect(readdirSync(folder)).toEqual(['old-ba9876543210.jpg']);
 	});
 });

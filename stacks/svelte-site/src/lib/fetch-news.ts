@@ -1,10 +1,15 @@
 // Replaces news.json with the posts from an address, when every one of them can be shown:
 //   npm run news -- https://example.com/news
-import { writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { languages, type Post } from './site.ts';
 
 const newsFile = fileURLToPath(new URL('news.json', import.meta.url));
+const pictureFolder = fileURLToPath(new URL('../../static/nyheder/', import.meta.url));
+// The end of the name changes with the picture, so a picture with the same name is the same picture.
+const fetchedPicture = /^[a-z0-9-]{1,200}-[0-9a-f]{12}\.jpg$/;
+const maximumPicture = 200_000;
 // 200 long posts in two languages, with room to spare.
 const maximumSize = 20_000_000;
 // The site is built with a folder per post, and a folder's name has room for 255 characters.
@@ -25,13 +30,16 @@ export function readPosts(list: unknown): Post[] {
 		if (taken.has(entry.id)) throw wrong('the same address as another post');
 		taken.add(entry.id);
 		if (!isDay(entry.date)) throw wrong('no real date');
-		const written = entry.texts;
+		const { picture, texts: written } = entry;
+		if (picture !== undefined && (typeof picture !== 'string' || !fetchedPicture.test(picture))) throw wrong('a picture with a name the site can\'t use');
 		const read = (language: string) => {
 			const text = isRecord(written) ? written[language] : undefined;
 			if (!isRecord(text) || !isText(text.title, 60) || !isText(text.text, 20_000)) throw wrong(`no title and text in "${language}" that fit`);
-			return { title: text.title, text: text.text };
+			if (picture === undefined) return { title: text.title, text: text.text };
+			if (!isText(text.picture, 300)) throw wrong(`no words in "${language}" for its picture`);
+			return { title: text.title, text: text.text, picture: text.picture };
 		};
-		return { id: entry.id, date: entry.date, texts: Object.fromEntries(languages.map((language) => [language, read(language)])) as Post['texts'] };
+		return { id: entry.id, date: entry.date, ...(picture === undefined ? {} : { picture: `/nyheder/${picture}` }), texts: Object.fromEntries(languages.map((language) => [language, read(language)])) as Post['texts'] };
 	});
 }
 
@@ -44,8 +52,31 @@ export async function fetchPosts(address: string): Promise<Post[]> {
 	return readPosts(JSON.parse(body));
 }
 
+/** Fetches the pictures that are not in the folder yet, and then removes the fetched ones that no post has any more. */
+export async function fetchPictures(address: string, posts: Post[], folder: string): Promise<void> {
+	const wanted = new Set(posts.flatMap(({ picture }) => (picture ? [picture.slice('/nyheder/'.length)] : [])));
+	const fetched = new Map<string, Buffer>();
+	for (const name of wanted) {
+		if (existsSync(join(folder, name))) continue;
+		const answer = await fetch(`${address}/${name}`, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+		if (!answer.ok) throw new Error(`the picture ${name} answered ${answer.status}`);
+		const picture = Buffer.from(await answer.arrayBuffer());
+		if (picture.length > maximumPicture || !picture.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
+			throw new Error(`${name} is not a JPEG of ${maximumPicture / 1000} kB at most`);
+		}
+		fetched.set(name, picture);
+	}
+	// Nothing changes on the site until every picture is there.
+	if (fetched.size > 0) mkdirSync(folder, { recursive: true });
+	for (const [name, picture] of fetched) writeFileSync(join(folder, name), picture);
+	if (!existsSync(folder)) return;
+	for (const name of readdirSync(folder)) if (fetchedPicture.test(name) && !wanted.has(name)) rmSync(join(folder, name));
+}
+
 if (import.meta.main) {
-	const posts = await fetchPosts(process.argv[2] ?? '');
+	const address = process.argv[2] ?? '';
+	const posts = await fetchPosts(address);
+	await fetchPictures(address, posts, pictureFolder);
 	writeFileSync(newsFile, JSON.stringify(posts, null, '\t') + '\n');
 	console.log(`news.json has ${posts.length} posts`);
 }

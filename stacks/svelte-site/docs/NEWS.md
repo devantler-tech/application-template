@@ -43,17 +43,20 @@ The posts can also come from another system, such as our customer portal, where 
 npm run news -- https://example.com/news
 ```
 
-The command replaces `src/lib/news.json` with the list at that address. The list looks like the one above, without
-pictures. If a single post can't be shown, or the address doesn't answer, the command fails and the file stays as it
-was. An empty list removes every post, so don't also write posts by hand.
+The command replaces `src/lib/news.json` with the list at that address, and brings the pictures to `static/nyheder/`.
+If a single post or picture can't be shown, or the address doesn't answer, the command fails and nothing changes. An
+empty list removes every post, so don't also write posts by hand.
+
+The list looks like the one above, but `picture` is only a file name that ends in `-`, 12 characters from `0-9a-f` and
+`.jpg`. The command gets it from the address with `/` and that name after it. A changed picture needs a new name.
 
 ### Fetch them every hour
 
 Set the repository variable `NEWS_ADDRESS` to the address, and `.github/workflows/update-news.yaml` fetches the posts
 every hour. In our customer portal, the operator finds the address on the project's page.
 
-- **When a post changed,** the workflow makes a pull request with `src/lib/news.json` and nothing else. It merges by
-  itself when the site's required checks pass, and the site is then released as usual.
+- **When a post changed,** the workflow makes a pull request with `src/lib/news.json` and the pictures of the posts,
+  and nothing else. It merges by itself when the site's required checks pass, and the site is then released as usual.
 - **When nothing changed,** it does nothing. A newer list closes an older pull request that is still open.
 - **When a post can't be shown,** the run fails and the site stays as it was.
 
