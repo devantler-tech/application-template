@@ -39,7 +39,7 @@ jobs:
           - manifests
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@1a3a5d311e8aabc2a0c1e19d5989f6d019a06e9c # v28.5.6
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@b7f46b0ced57bb5b1aba7627a9a1879a7a6f19e7 # v28.6.1
       - name: ⚙️ Set up Node
         if: startsWith(matrix.stack, 'svelte')
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -113,7 +113,7 @@ jobs:
 
       - name: 🧪 Build and test .NET
         if: matrix.stack == 'dotnet'
-        uses: devantler-tech/.github/actions/run-dotnet-tests@1a3a5d311e8aabc2a0c1e19d5989f6d019a06e9c # v28.5.6
+        uses: devantler-tech/.github/actions/run-dotnet-tests@b7f46b0ced57bb5b1aba7627a9a1879a7a6f19e7 # v28.6.1
         with:
           working-directory: ${{ env.APP }}
           github-token: ""
@@ -330,7 +330,7 @@ jobs:
     steps:
       - name: 📊 Require every stack to pass
         id: checks
-        uses: devantler-tech/.github/actions/aggregate-job-checks@1a3a5d311e8aabc2a0c1e19d5989f6d019a06e9c # v28.5.6
+        uses: devantler-tech/.github/actions/aggregate-job-checks@b7f46b0ced57bb5b1aba7627a9a1879a7a6f19e7 # v28.6.1
         with:
           check-workflow-startup: "true"
           job-results: ${{ join(needs.*.result, ' ') }}

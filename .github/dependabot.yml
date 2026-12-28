@@ -13,6 +13,7 @@ updates:
       - /stacks/go/.github/workflows # template
       - /stacks/dotnet/.github/workflows # template
       - /stacks/svelte/.github/workflows # template
+      - /stacks/svelte-site/.github/workflows # template
     schedule:
       interval: daily
     open-pull-requests-limit: 10
