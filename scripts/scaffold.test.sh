@@ -317,7 +317,7 @@ check_svelte_site_form() {
 	for path in docs/WEBSITE.md docs/NEWS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh docs/CONTACT-FORM.md src/lib/pages/Privacy.svelte src/lib/server/contact.ts server.js; do
 		[ -f "$dir/$path" ] || fail "$label: website file $path is missing"
 	done
-	for path in nginx.conf contact-env.yaml src/lib/server/flags.ts src/routes/+page.svelte; do
+	for path in nginx.conf src/lib/server/flags.ts src/routes/+page.svelte; do
 		[ ! -e "$dir/$path" ] || fail "$label: $path does not belong to a website with a form"
 	done
 	yq -e '.jobs.stack.steps[] | select((.run // "") | contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
@@ -325,15 +325,15 @@ check_svelte_site_form() {
 	if [ -d "$dir/deploy" ]; then
 		kubectl kustomize "$dir/deploy" >"$work/form-render.yaml"
 		kinds=$(yq eval-all '[.kind] | sort | join(",")' "$work/form-render.yaml")
-		[ "$kinds" = CiliumNetworkPolicy,Deployment,ExternalSecret,HTTPRoute,PodDisruptionBudget,SecretStore,Service ] ||
-			fail "$label: a website with a form needs its secrets and no database, but deploy/ has $kinds"
+		[ "$kinds" = CiliumNetworkPolicy,Deployment,HTTPRoute,PodDisruptionBudget,Service,ServiceAccount ] ||
+			fail "$label: a website with a form needs its own account, no database and no secrets, but deploy/ has $kinds"
 		grep -q 'DATABASE_URL\|cnpg' "$work/form-render.yaml" &&
 			fail "$label: deploy/ still refers to a database"
-		wanted=$(yq eval 'select(.kind == "Deployment") | .spec.template.spec.containers[0].env[] | .valueFrom.secretKeyRef.key // ""' "$work/form-render.yaml" | grep smtp | sort | tr '\n' ' ')
-		stored=$(yq eval 'select(.kind == "ExternalSecret") | .spec.data[] | .secretKey + "=" + .remoteRef.property + "@" + .remoteRef.key' "$work/form-render.yaml" | grep smtp | sort | tr '\n' ' ')
-		[ "$wanted" = 'smtp-password smtp-user ' ] || fail "$label: the site reads the secrets $wanted"
-		[ "$stored" = 'smtp-password=smtp_password@apps/demo-app/config smtp-user=smtp_user@apps/demo-app/config ' ] ||
-			fail "$label: the secrets come from $stored"
+		# The names that the platform's mail sender for this project trusts.
+		sender=$(yq eval 'select(.kind == "Deployment") | .spec.template.spec | .serviceAccountName + " " +
+			(.containers[0].env[] | select(.name == "CONTACT_PROJECT" or .name == "AWS_ROLE_ARN") | .value)' "$work/form-render.yaml" | sort | tr '\n' ' ')
+		[ "$sender" = 'mail-sender arn:aws:iam::939001610192:role/mail-sender-demo-app mail-sender demo-app ' ] ||
+			fail "$label: the site sends as $sender"
 		yq eval -e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].env[]
 			| select(.name == "ORIGIN") | .value == "https://demo-app.platform.devantler.tech"' \
 			"$work/form-render.yaml" >/dev/null || fail "$label: the address of the site did not render"
