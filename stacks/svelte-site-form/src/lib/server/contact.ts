@@ -1,4 +1,5 @@
-import { CONTACT_FROM, CONTACT_TO, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER } from '$app/env/private';
+import { CONTACT_PROJECT, CONTACT_TO } from '$app/env/private';
+import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import { createTransport } from 'nodemailer';
 import { siteName } from '#lib/site.js';
 
@@ -30,7 +31,7 @@ export function checkMessage(message: Message): (keyof Message)[] {
 	);
 }
 
-/** Sends a checked message to the site's own mailbox, and says whether the mail server took it. Nothing is stored. */
+/** Sends a checked message to the site's own mailbox, and says whether Amazon took it. Nothing is stored. */
 export async function sendMessage({ name, email, text }: Message): Promise<boolean> {
 	const now = Date.now();
 	sentAt = sentAt.filter((time) => now - time < anHour);
@@ -39,30 +40,32 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 		return false;
 	}
 	sentAt.push(now);
-	const transport = createTransport({
-		host: SMTP_HOST,
-		port: Number(SMTP_PORT || 587),
-		// Only a mail server on the same machine, as in the tests, may be used without encryption.
-		requireTLS: SMTP_HOST !== '127.0.0.1',
-		auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASSWORD } : undefined,
-		connectionTimeout: 10_000,
-		greetingTimeout: 10_000,
-		socketTimeout: 20_000
+	// It signs in with the token that the pod gets, so there is no password.
+	const sesClient = new SESv2Client({
+		maxAttempts: 1,
+		requestHandler: { connectionTimeout: 5000, requestTimeout: 10_000, throwOnRequestTimeout: true }
 	});
+	const transport = createTransport({ SES: { sesClient, SendEmailCommand } });
 	try {
 		await transport.sendMail({
-			from: { name: siteName, address: CONTACT_FROM },
+			from: { name: siteName, address: `${CONTACT_PROJECT}@send.devantler.tech` },
 			to: CONTACT_TO,
 			replyTo: { name, address: email },
 			subject: `Besked fra hjemmesiden: ${name}`,
-			text: `${name}\n${email}\n\n${text}\n`
+			text: `${name}\n${email}\n\n${text}\n`,
+			// Amazon refuses a message without any of these.
+			ses: {
+				TenantName: CONTACT_PROJECT,
+				ConfigurationSetName: `mail-sender-${CONTACT_PROJECT}`,
+				FeedbackForwardingEmailAddress: 'postmaster@devantler.tech'
+			}
 		});
 		return true;
 	} catch (reason) {
-		// The code alone: the error itself can hold an address.
-		console.error('Contact form: the message was not sent', (reason as { code?: string }).code ?? 'unknown');
+		// The name alone: the error itself can hold an address.
+		console.error('Contact form: the message was not sent', (reason as Error).name);
 		return false;
 	} finally {
-		transport.close();
+		sesClient.destroy();
 	}
 }

@@ -19,10 +19,11 @@
     "test": "vitest run",
     "news": "node src/lib/fetch-news.ts",
     "test:browser": "playwright test",
-    "serve:test": "PORT=4173 ORIGIN=http://127.0.0.1:4173 CONTACT_TO=mailbox@example.invalid CONTACT_FROM=website@example.invalid SMTP_HOST=127.0.0.1 SMTP_PORT=2525 node server.js",
+    "serve:test": "PORT=4173 ORIGIN=http://127.0.0.1:4173 CONTACT_TO=mailbox@example.invalid CONTACT_PROJECT=corner-bakery AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2525 AWS_REGION=eu-central-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test node server.js",
     "start": "node server.js"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "3.1197.0",
     "@sveltejs/adapter-node": "6.0.7",
     "nodemailer": "10.6.10"
   },
@@ -39,9 +40,6 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2",
-    "@types/nodemailer": "8.0.2",
-    "@types/smtp-server": "3.5.13",
-    "smtp-server": "3.23.0"
+    "vitest": "^5.1.2"
   }
 }

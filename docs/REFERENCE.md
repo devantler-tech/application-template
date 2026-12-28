@@ -22,8 +22,8 @@ to the repository name.
   application drops it because the shared Go validator already runs MegaLinter.
 - **Website.** `svelte-site` starts from the `svelte` stack without its server. With `--tenancy` it leaves
   the database, the secrets and their network rules out of `deploy/`, because finished files need none.
-  `svelte-site-form` lays a contact form over it, runs it on Node instead of nginx, and keeps the secrets for
-  the sign-in to its mail server.
+  `svelte-site-form` lays a contact form over it, runs it on Node instead of nginx, and adds the account that
+  signs in to send mail.
 - **Tenancy.** With `--tenancy` the application stays a platform tenant: `deploy/`, `cd.yaml`,
   the image's Dependabot entry, `renovate.json` and the CI jobs that guard the image and manifests
   stay, and

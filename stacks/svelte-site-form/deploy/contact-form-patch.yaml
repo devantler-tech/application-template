@@ -1,0 +1,50 @@
+# What the contact form adds to deployment.yaml. docs/CONTACT-FORM.md says what to set.
+- op: add
+  path: /spec/template/spec/serviceAccountName
+  value: mail-sender
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: ORIGIN
+    value: https://REPLACE_ME.platform.devantler.tech
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: CONTACT_TO
+    value: hej@example.invalid
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: CONTACT_PROJECT
+    value: REPLACE_ME
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: AWS_REGION
+    value: eu-central-1
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: AWS_ROLE_ARN
+    value: arn:aws:iam::939001610192:role/mail-sender-REPLACE_ME
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: AWS_WEB_IDENTITY_TOKEN_FILE
+    value: /var/run/secrets/mail/token
+- op: add
+  path: /spec/template/spec/containers/0/volumeMounts/-
+  value:
+    name: mail-identity
+    mountPath: /var/run/secrets/mail
+    readOnly: true
+- op: add
+  path: /spec/template/spec/volumes/-
+  value:
+    name: mail-identity
+    projected:
+      sources:
+        - serviceAccountToken:
+            audience: sts.amazonaws.com
+            expirationSeconds: 3600
+            path: token

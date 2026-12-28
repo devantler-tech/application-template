@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { pages } from '../src/lib/site';
 import { startMailServer } from './mail-server';
 
-// The mail server that the site is told to use in the serve:test script.
+// The stand-in for Amazon SES that the serve:test script points the site at.
 let mail: Awaited<ReturnType<typeof startMailServer>>;
 test.beforeAll(async () => (mail = await startMailServer(2525)));
 test.afterAll(() => mail.stop());
