@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
 import { fail, redirect } from '@sveltejs/kit';
-import { startSession } from '$lib/server/team-session';
+import { startSession } from '#lib/server/team-session.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ setHeaders }) => {

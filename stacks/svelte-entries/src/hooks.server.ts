@@ -1,7 +1,7 @@
-import { building } from '$app/environment';
-import type { ServerInit } from '@sveltejs/kit';
+import { building } from '$app/env';
+import type { ServerInit } from '@sveltejs/kit/hooks';
 import { setInterval } from 'node:timers';
-import { migrate, purgeExpired } from '$lib/server/store';
+import { migrate, purgeExpired } from '#lib/server/store.js';
 
 const oneHour = 60 * 60 * 1000;
 

@@ -1,6 +1,6 @@
-import { registrationCsv } from '$lib/server/csv';
-import { listEntries } from '$lib/server/store';
-import { requireTeam } from '$lib/server/team-session';
+import { registrationCsv } from '#lib/server/csv.js';
+import { listEntries } from '#lib/server/store.js';
+import { requireTeam } from '#lib/server/team-session.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ cookies, setHeaders }) => {

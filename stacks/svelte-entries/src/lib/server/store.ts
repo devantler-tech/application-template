@@ -1,4 +1,12 @@
-import { env } from '$env/dynamic/private';
+import {
+	DATABASE_URL,
+	ENTRY_RETENTION_DAYS,
+	PGDATABASE,
+	PGHOST,
+	PGPASSWORD,
+	PGPORT,
+	PGUSER
+} from '$app/env/private';
 import { Pool } from 'pg';
 
 type Entry = { submission_id: string; name: string; email: string; created_at: Date };
@@ -23,16 +31,16 @@ const migrations = [{
 let connection: Pool | undefined;
 
 export function database() {
-	if (!env.DATABASE_URL && !env.PGDATABASE) {
+	if (!DATABASE_URL && !PGDATABASE) {
 		throw new Error('Set DATABASE_URL or the PostgreSQL connection settings before starting the app');
 	}
 	if (!connection) {
-		const parameters = env.DATABASE_URL ? { connectionString: env.DATABASE_URL } : {
-			host: env.PGHOST,
-			port: env.PGPORT ? Number(env.PGPORT) : undefined,
-			user: env.PGUSER,
-			database: env.PGDATABASE,
-			password: env.PGPASSWORD
+		const parameters = DATABASE_URL ? { connectionString: DATABASE_URL } : {
+			host: PGHOST,
+			port: PGPORT ? Number(PGPORT) : undefined,
+			user: PGUSER,
+			database: PGDATABASE,
+			password: PGPASSWORD
 		};
 		connection = new Pool({ ...parameters, max: 5 });
 		connection.on('error', () => console.error('An idle registration database connection closed'));
@@ -41,7 +49,7 @@ export function database() {
 }
 
 function retentionDays() {
-	const days = Number(env.ENTRY_RETENTION_DAYS ?? 90);
+	const days = Number(ENTRY_RETENTION_DAYS ?? 90);
 	if (!Number.isSafeInteger(days) || days < 1 || days > 3650) {
 		throw new Error('ENTRY_RETENTION_DAYS must be a whole number between 1 and 3650');
 	}

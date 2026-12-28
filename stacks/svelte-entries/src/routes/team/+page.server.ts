@@ -1,7 +1,7 @@
 import { resolve } from '$app/paths';
 import { redirect } from '@sveltejs/kit';
-import { listEntries } from '$lib/server/store';
-import { endSession, requireTeam } from '$lib/server/team-session';
+import { listEntries } from '#lib/server/store.js';
+import { endSession, requireTeam } from '#lib/server/team-session.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, setHeaders }) => {

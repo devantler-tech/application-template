@@ -1,7 +1,7 @@
-import { env } from '$env/dynamic/private';
+import { TEAM_ACCESS_KEY } from '$app/env/private';
 import { error, redirect, type Cookies } from '@sveltejs/kit';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { database } from './store';
+import { database } from './store.js';
 
 const cookie = 'team_session';
 const sessionSeconds = 8 * 60 * 60;
@@ -12,7 +12,7 @@ function digest(value: string) {
 }
 
 function configuredKey() {
-	const key = env.TEAM_ACCESS_KEY;
+	const key = TEAM_ACCESS_KEY;
 	return key && tokenFormat.test(key) ? key : undefined;
 }
 
