@@ -40,6 +40,7 @@ jobs:
       # The command refuses the whole list when one post can't be shown, and leaves the file as
       # it was. It needs no installed packages.
       - name: 📥 Fetch the posts
+        id: fetch-news
         env:
           NEWS_ADDRESS: ${{ vars.NEWS_ADDRESS }}
         run: node src/lib/fetch-news.ts "$NEWS_ADDRESS"
@@ -56,3 +57,12 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: bash .github/scripts/propose-news.sh "$GITHUB_SHA"
+      - name: Summarize a failed news refresh
+        if: ${{ failure() && steps.fetch-news.outcome == 'failure' }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### News refresh failed
+
+          The site is still serving its previous news. Check the configured feed,
+          then run **Update News** again after it recovers.
+          EOF
