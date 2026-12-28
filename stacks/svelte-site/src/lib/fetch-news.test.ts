@@ -31,6 +31,11 @@ describe('the fetched posts', () => {
 		expect(readPosts([illustrated])).toEqual([{ ...illustrated, picture: `/nyheder/${pictureName}` }]);
 	});
 
+	it('keep when they were changed, when it is a time', () => {
+		expect(readPosts([{ ...post, saved: '2027-01-05T09:00:00.000001Z' }])).toEqual([{ ...post, saved: '2027-01-05T09:00:00.000001Z' }]);
+		expect(readPosts([{ ...post, saved: 'today' }])).toEqual([post]);
+	});
+
 	it.each([
 		['an answer that is not a list', { posts: [post] }],
 		['an address that leaves the news', [{ ...post, id: '../privatliv' }]],
@@ -54,16 +59,27 @@ describe('the address', () => {
 
 	it('gives the posts', async () => {
 		answerWith(JSON.stringify([post]));
-		await expect(fetchPosts('https://example.com/news')).resolves.toEqual([post]);
+		await expect(fetchPosts('https://example.com/news', [])).resolves.toEqual([post]);
+	});
+
+	it('is told which version of the news the site shows', async () => {
+		const [older, newer] = ['2027-01-05T09:00:00.000001Z', '2027-01-05T10:00:00.000000Z'];
+		answerWith('[]');
+		await fetchPosts('https://example.com/news?key=1', [{ ...post, saved: newer }, { ...post, saved: older }, post]);
+		await fetchPosts('https://example.com/news', [post]);
+		expect(vi.mocked(fetch).mock.calls.map(([address]) => String(address))).toEqual([
+			'https://example.com/news?key=1&shown=2027-01-05T10%3A00%3A00.000000Z',
+			'https://example.com/news'
+		]);
 	});
 
 	it('gives nothing when it is closed, broken or not encrypted', async () => {
 		answerWith('[]', 404);
-		await expect(fetchPosts('https://example.com/news')).rejects.toThrow('404');
+		await expect(fetchPosts('https://example.com/news', [])).rejects.toThrow('404');
 		answerWith('<html></html>');
-		await expect(fetchPosts('https://example.com/news')).rejects.toThrow();
+		await expect(fetchPosts('https://example.com/news', [])).rejects.toThrow();
 		answerWith('[]');
-		await expect(fetchPosts('http://example.com/news')).rejects.toThrow('https');
+		await expect(fetchPosts('http://example.com/news', [])).rejects.toThrow('https');
 	});
 });
 

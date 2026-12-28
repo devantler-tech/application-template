@@ -32,6 +32,8 @@ export type PageId = 'front' | 'news' | 'contact' | 'privacy';
 export interface Post {
 	id: string;
 	date: string;
+	/** When a fetched post was last changed. Our customer portal uses it to see which version the site shows. */
+	saved?: string;
 	picture?: string;
 	texts: Record<Language, { title: string; text: string; picture?: string }>;
 }

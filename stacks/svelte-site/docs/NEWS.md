@@ -51,6 +51,9 @@ The list looks like the one above, but `picture` is only a file name. It ends in
 picture's SHA-256 and `.jpg`, so a damaged picture is refused. The command gets it from the address with `/` and that
 name after it.
 
+A post can have `saved`, the time it was last changed, such as `2027-01-05T09:00:00.000000Z`. The command keeps it. Next
+time it adds the newest one to the address as `?shown=`, so our customer portal can tell the customer what is on the site.
+
 ### Fetch them every hour
 
 Set the repository variable `NEWS_ADDRESS` to the address, and `.github/workflows/update-news.yaml` fetches the posts
