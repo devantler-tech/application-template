@@ -224,8 +224,8 @@ jobs:
             docker run --detach --name demo-app --read-only --tmpfs /tmp \
               --user "${user}" --cap-drop ALL --security-opt no-new-privileges \
               --network host --env ORIGIN="${SITE_BASE_URL}" --env AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2525 \
-                --env AWS_REGION=eu-central-1 --env AWS_ACCESS_KEY_ID=test --env AWS_SECRET_ACCESS_KEY=test \
-                --env CONTACT_TO=mailbox@example.invalid --env CONTACT_PROJECT=corner-bakery demo-app
+              --env AWS_REGION=eu-central-1 --env AWS_ACCESS_KEY_ID=test --env AWS_SECRET_ACCESS_KEY=test \
+              --env CONTACT_TO=mailbox@example.invalid --env CONTACT_PROJECT=corner-bakery demo-app
             for _ in $(seq 1 30); do
               ! curl --fail --silent "${SITE_BASE_URL}/" >/dev/null || break
               sleep 1
