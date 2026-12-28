@@ -47,6 +47,7 @@ updates:
     directories:
       - /
       - /stacks/go # template
+      - /stacks/go-job # template
       - /stacks/dotnet # template
       - /stacks/svelte # template
     schedule:

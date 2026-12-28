@@ -11,8 +11,8 @@ permissions: {}
 # Template-only. Scaffolds each stack as a platform tenant in a disposable copy,
 # then builds, tests and lints it, renders deploy/, and, unless it is the
 # manifests-only tenant, builds the image and runs it
-# under the platform's restricted container settings to check it serves GET /,
-# which the probes call. scripts/scaffold.test.sh (in Validate Scaffold) covers
+# under the platform's restricted container settings to check the HTTP endpoint
+# or the one-shot job. scripts/scaffold.test.sh (in Validate Scaffold) covers
 # the files each combination leaves; this covers whether they work. Applications
 # never run it: the scaffold removes it and .templatesyncignore keeps it out.
 jobs:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [go, dotnet, svelte, none, manifests]
+        stack: [go, go-job, dotnet, svelte, none, manifests]
     steps:
       - name: 📥 Prepare read-only workspace
         uses: devantler-tech/.github/actions/prepare-read-only-workspace@f5aaec85abc35059317b5063d8657817b54f4321 # v28.0.3
@@ -52,7 +52,7 @@ jobs:
         working-directory: ${{ env.APP }}
         run: bash scripts/validate-workflow-queues.sh
       - name: 🧹 Lint the scaffold
-        if: matrix.stack != 'go'
+        if: "!startsWith(matrix.stack, 'go')"
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
           DEFAULT_WORKSPACE: /github/runner_temp/demo-app
@@ -62,23 +62,40 @@ jobs:
           ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
 
       - name: ⚙️ Set up Go
-        if: matrix.stack == 'go'
+        if: startsWith(matrix.stack, 'go')
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: ${{ env.APP }}/go.mod
           cache: false
       - name: 🧪 Test Go
-        if: matrix.stack == 'go'
+        if: startsWith(matrix.stack, 'go')
         working-directory: ${{ env.APP }}
         run: go test -race ./...
       - name: 🧹 Lint Go
-        if: matrix.stack == 'go'
+        if: startsWith(matrix.stack, 'go')
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           # The version the shared Go validator runs in every Go application.
           version: v2.14.0
           working-directory: ${{ env.APP }}
           verify: false
+      - name: 🧪 Build and run the standalone Go job
+        if: matrix.stack == 'go-job'
+        run: |
+          set -eu
+          plain="${RUNNER_TEMP}/plain-job"
+          mkdir -p "${plain}"
+          git archive HEAD | tar -x -C "${plain}"
+          sh "${plain}/scripts/scaffold.sh" go-job demo-app
+          cd "${plain}"
+          go test ./...
+          go build -o demo-app .
+          output="$(./demo-app 2>&1)" || {
+            printf '%s\n' "${output}"
+            exit 1
+          }
+          printf '%s\n' "${output}"
+          grep -E 'transfer complete.*records=1$' <<<"${output}"
 
       - name: 🧪 Build and test .NET
         if: matrix.stack == 'dotnet'
@@ -114,7 +131,7 @@ jobs:
       # The settings deploy/deployment.yaml enforces: non-root user 1000, a
       # read-only root filesystem with a writable /tmp, and no capabilities.
       - name: 🚦 Serve GET /
-        if: matrix.stack != 'manifests'
+        if: matrix.stack != 'manifests' && matrix.stack != 'go-job'
         run: |
           set -eu
           docker run --detach --name demo-app --read-only --tmpfs /tmp \
@@ -130,6 +147,17 @@ jobs:
           docker logs demo-app
           echo "::error::the image did not serve GET / on port 3000 within 30 seconds"
           exit 1
+      - name: 🚦 Run one transfer
+        if: matrix.stack == 'go-job'
+        run: |
+          set -eu
+          output="$(timeout 30s docker run --rm --network none --read-only \
+            --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges demo-app 2>&1)" || {
+            echo "${output}"
+            exit 1
+          }
+          printf '%s\n' "${output}"
+          grep -E 'transfer complete.*records=1$' <<<"${output}"
 
   validate-stacks:
     name: Validate Stacks

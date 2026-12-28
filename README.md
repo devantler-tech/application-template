@@ -15,11 +15,12 @@ them.
 flowchart LR
     template[application-template] --> scaffold["scripts/scaffold.sh &lt;stack&gt; [--tenancy]"]
     scaffold --> go[Go service]
+    scaffold --> job[Scheduled Go job]
     scaffold --> dotnet[.NET service]
     scaffold --> svelte[SvelteKit app]
     scaffold --> none[Your own stack]
     scaffold --> manifests[Manifests only]
-    go & dotnet & svelte & none --> tenancy{--tenancy?}
+    go & job & dotnet & svelte & none --> tenancy{--tenancy?}
     tenancy -- yes --> tenant[Platform tenant: deploy/, signed image and manifests, delivery gates]
     tenancy -- no --> app[Application: CI and releases only]
     manifests --> mtenant[Platform tenant: deploy/, signed manifests, delivery gates]
@@ -30,14 +31,15 @@ flowchart LR
 | Choice | Adds |
 |---|---|
 | `go` | A Go `net/http` server with OpenFeature feature flags, table-driven tests, golangci-lint v2 and the shared Go validator in CI |
+| `go-job` | A one-shot Go integration with retry and duplicate-prevention tests. With `--tenancy`, runs as a Kubernetes CronJob |
 | `dotnet` | An ASP.NET Core minimal API on .NET 11 with OpenFeature, xUnit v3 tests and warnings-as-errors analyzers, built and tested in CI |
 | `svelte` | A SvelteKit 3 and Svelte 5 app on Node 26 with `adapter-node`, OpenFeature, Vitest, svelte-check and ESLint |
 | `none` | A placeholder CI job for a stack you bring yourself; with `--tenancy` also a placeholder Dockerfile, otherwise you add your own build files |
 | `manifests` | A platform tenant with no image, such as a set of Crossplane managed resources: an empty `deploy/`, a signed manifests release on every `v*` tag, and CI that renders `deploy/` before merge. It implies `--tenancy` |
 | `--tenancy` | `deploy/` Kustomize manifests, a signed image and manifests release on every `v*` tag, and CI that builds the image and renders `deploy/` before merge |
 
-Every stack serves a placeholder page at `GET /` on port 3000, which is where the tenant's probes
-look, so a new tenant deploys before you write any code.
+The web starters serve a placeholder page at `GET /` on port 3000, where their probes look.
+The `go-job` starter moves one sample record and exits.
 
 ## Shared across every application
 
@@ -78,6 +80,12 @@ Success is the scaffold printing `Scaffolded 'demo-app' (stack: go, platform ten
 and the tests passing. `kubectl kustomize deploy/` then renders the tenant's manifests and
 `docker build .` builds its image. The scaffold refuses to run in a checkout of this template
 itself, which is why the copy drops `.git`.
+
+To try a scheduled integration, run `scripts/scaffold.sh go-job`, `go test ./...` and `go run .`
+in a fresh copy. The demo logs `transfer complete` with `records=1` and exits.
+Add `--tenancy` to the scaffold command to render the CronJob with
+`kubectl kustomize deploy/`. The scaffolded copy includes a guide in
+`docs/SCHEDULED-JOBS.md`.
 
 To improve this upstream template, follow [CONTRIBUTING.md](CONTRIBUTING.md).
 

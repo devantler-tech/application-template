@@ -117,7 +117,7 @@ validate_publish_workflow() {
 	# shellcheck disable=SC2016
 	publish_mode_choice='${{ hashFiles('\''Dockerfile'\'') != '\'''\'' && '\''deployment'\'' || '\''manifests'\'' }}' \
 	publish_name_choice='${{ hashFiles('\''Dockerfile'\'') != '\'''\'' && github.event.repository.name || '\'''\'' }}' \
-	publish_manifest_choice='${{ hashFiles('\''Dockerfile'\'') != '\'''\'' && (hashFiles('\''deploy/base/deployment.yaml'\'') != '\'''\'' && '\''base/deployment.yaml'\'' || '\''deployment.yaml'\'') || '\'''\'' }}' \
+	publish_manifest_choice='${{ hashFiles('\''Dockerfile'\'') != '\'''\'' && (hashFiles('\''deploy/base/deployment.yaml'\'') != '\'''\'' && '\''base/deployment.yaml'\'' || hashFiles('\''deploy/deployment.yaml'\'') != '\'''\'' && '\''deployment.yaml'\'' || hashFiles('\''deploy/cronjob.yaml'\'') != '\'''\'' && '\''cronjob.yaml'\'' || '\''deployment.yaml'\'') || '\'''\'' }}' \
 		yq eval -e '
 		(keys - ["name", "on", "permissions", "jobs"] | length) == 0
 		and (.permissions | length) == 0
