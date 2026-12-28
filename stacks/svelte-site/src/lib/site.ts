@@ -7,6 +7,8 @@ export const draft: boolean = true;
 
 export const siteUrl = 'https://example.invalid';
 export const siteName = 'Pladsholder';
+// Shown when somebody shares a link: 1200 by 630 pixels, in `static/`. A PNG or JPEG, because not every service shows other kinds.
+export const shareImage = '/pladsholder.png';
 export const company = {
 	address: 'Pladsholder 1, 1234 Pladsholder',
 	registration: 'CVR 00000000 (pladsholder)',

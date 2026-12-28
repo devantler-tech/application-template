@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { absolute, draft, languages, pageIds, pages } from '../src/lib/site';
+import { absolute, draft, languages, pageIds, pages, shareImage } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
@@ -35,6 +35,23 @@ for (const id of pageIds) {
 				for (const other of languages) {
 					await expect(page.locator(`link[rel="alternate"][hreflang="${other}"]`)).toHaveAttribute('href', absolute(pages[id][other].path));
 				}
+			});
+
+			test('shows a title, a text and a picture when somebody shares it', async ({ page, request }) => {
+				await page.goto(path);
+				const shared = { type: 'website', title, description, url: absolute(path), locale: { da: 'da_DK', en: 'en_GB' }[language], image: absolute(shareImage) };
+				for (const [name, value] of Object.entries(shared)) {
+					await expect(page.locator(`meta[property="og:${name}"]`)).toHaveAttribute('content', value);
+				}
+				await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+				expect((await request.get(shareImage)).ok(), 'the picture is missing').toBe(true);
+				const size = await page.evaluate(async (address) => {
+					const picture = new Image();
+					picture.src = address;
+					await picture.decode();
+					return [picture.naturalWidth, picture.naturalHeight];
+				}, shareImage);
+				expect(size, 'the picture has another size than services expect').toEqual([1200, 630]);
 			});
 
 			test('is light, fast and keeps to this site', async ({ page, context, baseURL }) => {

@@ -2,12 +2,13 @@
 	import Contact from '#lib/pages/Contact.svelte';
 	import Front from '#lib/pages/Front.svelte';
 	import Privacy from '#lib/pages/Privacy.svelte';
-	import { absolute, company, draft, languages, pageIds, pages, siteName } from '#lib/site.js';
+	import { absolute, company, draft, languages, pageIds, pages, shareImage, siteName } from '#lib/site.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const contents = { front: Front, contact: Contact, privacy: Privacy };
+	const locales = { da: 'da_DK', en: 'en_GB' };
 	const words = {
 		da: { skip: 'Gå til indholdet', menu: 'Sider', switch: 'Dansk' },
 		en: { skip: 'Skip to content', menu: 'Pages', switch: 'English' }
@@ -24,6 +25,14 @@
 	{#each languages as language (language)}
 		<link rel="alternate" hreflang={language} href={absolute(pages[data.id][language].path)} />
 	{/each}
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content={siteName} />
+	<meta property="og:title" content={text.title} />
+	<meta property="og:description" content={text.description} />
+	<meta property="og:url" content={absolute(text.path)} />
+	<meta property="og:locale" content={locales[data.language]} />
+	<meta property="og:image" content={absolute(shareImage)} />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <a class="skip" href="#content">{words[data.language].skip}</a>

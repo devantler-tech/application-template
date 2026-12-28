@@ -20,7 +20,9 @@ npm run dev
 3. **The privacy page:** say what you really keep, why, for how long and who else sees it. If you add a
    form, statistics, a video or a map, change the page in the same pull request.
 4. **The look:** `src/app.css` and `static/favicon.svg`.
-5. **The draft switch:** set `draft` to `false` in `src/lib/site.ts` when the site is finished. Until
+5. **The picture shown when somebody shares a link:** put a PNG or JPEG of 1200 by 630 pixels in `static/`,
+   name it in `shareImage` in `src/lib/site.ts`, and delete `static/pladsholder.png`.
+6. **The draft switch:** set `draft` to `false` in `src/lib/site.ts` when the site is finished. Until
    then, search engines are asked to stay away. After that, the tests fail on every placeholder left.
 
 To add a page, give it a name and texts in `src/lib/site.ts`, write it in `src/lib/pages/`, and add it
@@ -32,7 +34,7 @@ to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and 
 |---|---|---|
 | `npm run build` | A link inside the site leads nowhere | |
 | `npm test` | Two pages share an address or a title, or a text is too long for a search result | `src/lib/site.test.ts` |
-| `npm run test:browser` | A page breaks an accessibility rule, scrolls sideways, loads more than 300 kB or 15 files, shows its main content later than 2.5 seconds on a slow phone, sets a cookie or uses an outside service | `limits` in `e2e/site.spec.ts` |
+| `npm run test:browser` | A page breaks an accessibility rule, scrolls sideways, loads more than 300 kB or 15 files, shows its main content later than 2.5 seconds on a slow phone, sets a cookie or uses an outside service. Also when a page has no title, text or picture for sharing, or the picture has the wrong size | `limits` in `e2e/site.spec.ts` |
 
 Run the browser tests on your own machine with `npm exec -- playwright install chromium`, then
 `npm run build` and `npm run test:browser`. Links to other websites are not checked, because their
