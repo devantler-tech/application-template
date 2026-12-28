@@ -47,6 +47,19 @@ The command replaces `src/lib/news.json` with the list at that address. The list
 pictures. If a single post can't be shown, or the address doesn't answer, the command fails and the file stays as it
 was. An empty list removes every post, so don't also write posts by hand.
 
+### Fetch them every hour
+
+Set the repository variable `NEWS_ADDRESS` to the address, and `.github/workflows/update-news.yaml` fetches the posts
+every hour. In our customer portal, the operator finds the address on the project's page.
+
+- **When a post changed,** the workflow makes a pull request with `src/lib/news.json` and nothing else. It merges by
+  itself when the site's required checks pass, and the site is then released as usual.
+- **When nothing changed,** it does nothing. A newer list closes an older pull request that is still open.
+- **When a post can't be shown,** the run fails and the site stays as it was.
+
+Without the variable, the workflow is skipped. It needs a repository in devantler-tech, because our token broker gives
+it the right to make the pull request.
+
 ## Before the first post
 
 Replace the title and the description of `news` in `src/lib/site.ts`. They still say `Pladsholder`.
@@ -57,6 +70,7 @@ Make a fresh site from the [application template](https://github.com/devantler-t
 your own, and copy these files from it:
 
 - `src/lib/news.json`, `src/lib/fetch-news.ts`, `src/lib/fetch-news.test.ts`, `src/lib/pages/News.svelte` and this page
+- `.github/workflows/update-news.yaml` and `.github/scripts/propose-news.sh`
 - `src/routes/[...path]/`, `src/routes/sitemap.xml/`, `src/lib/site.test.ts` and `e2e/site.spec.ts`
 
 Copy the `news` command from its `package.json`. Then take `Post`, `posts`, `pageIds`, `news`, `sitePages` and
