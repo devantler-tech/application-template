@@ -98,6 +98,7 @@ spec:
             # registrations:end
             - name: PORT
               value: "3000"
+            # backing-services:begin
             # Example: database URL from the CloudNativePG-generated secret
             # (cluster.yaml creates `<cluster-name>-app`). Remove if no DB.
             - name: DATABASE_URL
@@ -105,6 +106,7 @@ spec:
                 secretKeyRef:
                   name: app-db-app
                   key: uri
+            # backing-services:end
           # PodSecurity "restricted" compliant (the platform namespace enforces it).
           securityContext:
             runAsNonRoot: true

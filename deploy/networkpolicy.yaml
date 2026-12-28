@@ -49,6 +49,7 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # backing-services:begin
     # Intra-namespace: app ⇄ CloudNativePG database (and CNPG replication).
     # Delete the database selector if your tenant has no database (cluster.yaml
     # removed); delete the whole rule if nothing in the namespace talks to a peer.
@@ -68,3 +69,4 @@ spec:
     # Kube API — the CNPG operator manages the Cluster. Delete if no database.
     - toEntities:
         - kube-apiserver
+    # backing-services:end

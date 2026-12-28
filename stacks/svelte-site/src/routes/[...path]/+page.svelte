@@ -1,0 +1,46 @@
+<script lang="ts">
+	import Contact from '#lib/pages/Contact.svelte';
+	import Front from '#lib/pages/Front.svelte';
+	import Privacy from '#lib/pages/Privacy.svelte';
+	import { absolute, company, draft, languages, pageIds, pages, siteName } from '#lib/site.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const contents = { front: Front, contact: Contact, privacy: Privacy };
+	const words = {
+		da: { skip: 'Gå til indholdet', menu: 'Sider', switch: 'Dansk' },
+		en: { skip: 'Skip to content', menu: 'Pages', switch: 'English' }
+	};
+	let text = $derived(pages[data.id][data.language]);
+	let Content = $derived(contents[data.id]);
+</script>
+
+<svelte:head>
+	<title>{text.title}</title>
+	<meta name="description" content={text.description} />
+	{#if draft}<meta name="robots" content="noindex" />{/if}
+	<link rel="canonical" href={absolute(text.path)} />
+	{#each languages as language (language)}
+		<link rel="alternate" hreflang={language} href={absolute(pages[data.id][language].path)} />
+	{/each}
+</svelte:head>
+
+<a class="skip" href="#content">{words[data.language].skip}</a>
+<header>
+	<a class="name" href={pages.front[data.language].path}>{siteName}</a>
+	<nav aria-label={words[data.language].menu}>
+		{#each pageIds as id (id)}
+			<a href={pages[id][data.language].path} aria-current={id === data.id ? 'page' : undefined}>{pages[id][data.language].menu}</a>
+		{/each}
+		{#each languages.filter((language) => language !== data.language) as language (language)}
+			<a href={pages[data.id][language].path} lang={language} hreflang={language}>{words[language].switch}</a>
+		{/each}
+	</nav>
+</header>
+<main id="content" tabindex="-1">
+	<Content language={data.language} />
+</main>
+<footer>
+	<p>{siteName}, {company.address}, {company.registration}</p>
+</footer>

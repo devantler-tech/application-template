@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [go, go-job, dotnet, svelte, svelte-entries, none, manifests]
+        stack: [go, go-job, dotnet, svelte, svelte-entries, svelte-site, none, manifests]
     steps:
       - name: 📥 Prepare read-only workspace
         uses: devantler-tech/.github/actions/prepare-read-only-workspace@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
@@ -119,14 +119,16 @@ jobs:
           npm run check
           npm test
           npm run build
-      - name: 🧪 Build the standalone registrations scaffold
-        if: matrix.stack == 'svelte-entries'
+      - name: 🧪 Build the standalone scaffold
+        if: matrix.stack == 'svelte-entries' || matrix.stack == 'svelte-site'
+        env:
+          STACK: ${{ matrix.stack }}
         run: |
           set -eu
-          plain="${RUNNER_TEMP}/plain-registrations"
+          plain="${RUNNER_TEMP}/plain"
           mkdir -p "${plain}"
           git archive HEAD | tar -x -C "${plain}"
-          sh "${plain}/scripts/scaffold.sh" svelte-entries demo-app
+          sh "${plain}/scripts/scaffold.sh" "${STACK}" demo-app
           cd "${plain}"
           npm ci
           npm run build
@@ -142,7 +144,7 @@ jobs:
       # The settings deploy/deployment.yaml enforces: non-root user 1000, a
       # read-only root filesystem with a writable /tmp, and no capabilities.
       - name: 🚦 Serve GET /
-        if: matrix.stack != 'manifests' && matrix.stack != 'go-job' && matrix.stack != 'svelte-entries'
+        if: matrix.stack != 'manifests' && matrix.stack != 'go-job' && matrix.stack != 'svelte-entries' && matrix.stack != 'svelte-site'
         run: |
           set -eu
           docker run --detach --name demo-app --read-only --tmpfs /tmp \
@@ -199,6 +201,60 @@ jobs:
           done
           docker logs demo-app
           exit 1
+      # As the platform runs it, and as a user the image does not know, without a place to write.
+      - name: 🚦 Test the website image
+        if: matrix.stack == 'svelte-site'
+        working-directory: ${{ env.APP }}
+        env:
+          SITE_BASE_URL: http://127.0.0.1:3000
+        run: |
+          set -eu
+          npm exec -- playwright install --with-deps chromium
+          for user in 1000:1000 54321:54321; do
+            docker run --detach --name demo-app --read-only --tmpfs /tmp \
+              --user "${user}" --cap-drop ALL --security-opt no-new-privileges \
+              --publish 127.0.0.1:3000:3000 demo-app
+            for _ in $(seq 1 30); do
+              ! curl --fail --silent "${SITE_BASE_URL}/" >/dev/null || break
+              sleep 1
+            done
+            npm run test:browser || {
+              docker logs demo-app
+              exit 1
+            }
+            docker rm --force demo-app
+          done
+      # A check that cannot fail protects nobody, so each fault must stop the site by name.
+      - name: 🚨 Put each fault in
+        if: matrix.stack == 'svelte-site'
+        working-directory: ${{ env.APP }}
+        run: |
+          set -eu
+          page=src/lib/pages/Front.svelte
+          cp "${page}" "${RUNNER_TEMP}/front"
+          cp src/lib/site.ts "${RUNNER_TEMP}/site"
+          expect_failure() {
+            if { npm run build && npm run test:browser; } >"${RUNNER_TEMP}/fault.log" 2>&1; then
+              echo "::error::no check found: $1"
+              exit 1
+            fi
+            grep -F -- "$2" "${RUNNER_TEMP}/fault.log" || {
+              cat "${RUNNER_TEMP}/fault.log"
+              echo "::error::another check failed instead of the one for: $1"
+              exit 1
+            }
+            cp "${RUNNER_TEMP}/front" "${page}"
+            cp "${RUNNER_TEMP}/site" src/lib/site.ts
+          }
+          echo '<img src="/favicon.svg">' >>"${page}"
+          expect_failure "a picture without a text alternative" image-alt
+          head -c 400000 /dev/urandom >static/heavy.png
+          echo '<img src="/heavy.png" alt="Heavy">' >>"${page}"
+          expect_failure "a page over the limit" "the page is too heavy"
+          echo '<a href="/missing/">Missing</a>' >>"${page}"
+          expect_failure "a dead link" "GET /missing/"
+          sed -i 's/^export const draft: boolean = true;$/export const draft: boolean = false;/' src/lib/site.ts
+          expect_failure "a placeholder left in a release" "a placeholder is left"
 
   validate-stacks:
     name: Validate Stacks
