@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 
 function fixture(name: string) {
@@ -44,7 +45,7 @@ test('the team sees each submission once and can export retained records', async
 
 	const repeat = await page.request.post('/', {
 		form: { submission, name, email: 'soeren@example.invalid' },
-		headers: { origin },
+		headers: { origin, accept: 'text/html' },
 		maxRedirects: 0
 	});
 	expect(repeat.status()).toBe(303);
@@ -73,9 +74,12 @@ test('the team sees each submission once and can export retained records', async
 	expect((await query('SELECT 1 FROM registration_entries WHERE submission_id = $1', [expired])).rowCount).toBe(0);
 	await accessible(page);
 
-	const csv = await page.request.get('/team/export');
-	expect(csv.headers()['content-disposition']).toContain('attachment;');
-	const rows = await csv.text();
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('link', { name: 'Download CSV' }).click()
+	]);
+	expect(download.suggestedFilename()).toBe('registrations.csv');
+	const rows = await readFile(await download.path(), 'utf8');
 	expect(rows).toContain('"' + name + '","soeren@example.invalid"');
 	expect(rows).toContain('"\'=2+2","formula@example.invalid"');
 	expect(rows).not.toContain('old@example.invalid');
