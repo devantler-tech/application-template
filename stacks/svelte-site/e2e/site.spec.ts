@@ -1,16 +1,16 @@
 import { existsSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { absolute, draft, languages, pageIds, pages, shareImage } from '../src/lib/site';
+import { absolute, draft, languages, shareImage, sitePages } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
 const placeholder = /pladsholder|placeholder|example\.(com|net|org|invalid)/i;
 const image = Boolean(process.env.SITE_BASE_URL);
 
-for (const id of pageIds) {
+for (const { texts } of sitePages) {
 	for (const language of languages) {
-		const { path, title, description } = pages[id][language];
+		const { path, title, description } = texts[language];
 
 		test.describe(path, () => {
 			test('works for everyone', async ({ page }) => {
@@ -34,7 +34,7 @@ for (const id of pageIds) {
 				await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', absolute(path));
 				await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(draft ? 1 : 0);
 				for (const other of languages) {
-					await expect(page.locator(`link[rel="alternate"][hreflang="${other}"]`)).toHaveAttribute('href', absolute(pages[id][other].path));
+					await expect(page.locator(`link[rel="alternate"][hreflang="${other}"]`)).toHaveAttribute('href', absolute(texts[other].path));
 				}
 			});
 
@@ -98,7 +98,7 @@ test('search engines are told about every page, or to stay away', async ({ reque
 	const sitemap = await (await request.get('/sitemap.xml')).text();
 	expect(robots).toContain(draft ? 'Disallow: /' : `Sitemap: ${absolute('/sitemap.xml')}`);
 	const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-	expect(listed).toEqual(pageIds.flatMap((id) => languages.map((language) => absolute(pages[id][language].path))));
+	expect(listed).toEqual(sitePages.flatMap(({ texts }) => languages.map((language) => absolute(texts[language].path))));
 });
 
 test('an unknown address says so', async ({ page }) => {

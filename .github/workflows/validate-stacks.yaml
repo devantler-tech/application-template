@@ -235,6 +235,51 @@ jobs:
             }
             docker rm --force demo-app
           done
+      # The starter has no posts, so the news pages need some of their own to be tested.
+      - name: 📰 Test the news section
+        if: startsWith(matrix.stack, 'svelte-site')
+        working-directory: ${{ env.APP }}
+        run: |
+          set -eu
+          mkdir -p static/nyheder
+          cp static/pladsholder.png static/nyheder/aabning.png
+          cat >src/lib/news.json <<'JSON'
+          [
+            {
+              "id": "vi-aabner",
+              "date": "2026-01-05",
+              "picture": "/nyheder/aabning.png",
+              "texts": {
+                "da": { "title": "Vi åbner", "text": "Kom forbi.\n\nVi giver kaffe.", "picture": "Døren står åben" },
+                "en": { "title": "We open", "text": "Come by.\n\nCoffee is on us.", "picture": "The door is open" }
+              }
+            },
+            {
+              "id": "nye-tider",
+              "date": "2026-02-01",
+              "texts": {
+                "da": { "title": "Nye <b>tider</b>", "text": "<script>document.title = 'taken over'</script>" },
+                "en": { "title": "New <b>hours</b>", "text": "<script>document.title = 'taken over'</script>" }
+              }
+            }
+          ]
+          JSON
+          npm test
+          npm run build
+          npm run test:browser
+          # The newest post comes first, and what a post says is shown as text.
+          for page in nyheder en/news; do
+            file="$(find build -path "*/${page}/index.html")"
+            grep -oE 'href="/[^"]*(vi-aabner|nye-tider)/"' "${file}" | head -n 1 | grep -F nye-tider
+            grep -F '&lt;script>' "$(find build -path "*/${page}/nye-tider/index.html")"
+          done
+          printf '[]\n' >src/lib/news.json
+          rm -r static/nyheder
+          npm run build
+          [ -z "$(find build -name nyheder)" ] || {
+            echo "::error::the site still has a news page without any post"
+            exit 1
+          }
       # A check that cannot fail protects nobody, so each fault must stop the site by name.
       - name: 🚨 Put each fault in
         if: matrix.stack == 'svelte-site'

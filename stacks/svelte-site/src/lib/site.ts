@@ -1,3 +1,5 @@
+import news from './news.json' with { type: 'json' };
+
 export const languages = ['da', 'en'] as const;
 export type Language = (typeof languages)[number];
 
@@ -22,8 +24,19 @@ export interface PageText {
 	description: string;
 }
 
-export const pageIds = ['front', 'contact', 'privacy'] as const;
-export type PageId = (typeof pageIds)[number];
+export type PageId = 'front' | 'news' | 'contact' | 'privacy';
+
+/** One entry in `news.json`. The texts are shown as they are, so a post can't add code to the site. */
+export interface Post {
+	id: string;
+	date: string;
+	picture?: string;
+	texts: Record<Language, { title: string; text: string; picture?: string }>;
+}
+
+export const posts = (news as Post[]).toSorted((one, other) => other.date.localeCompare(one.date));
+// The news page is there when there is something to read on it.
+export const pageIds: PageId[] = ['front', ...(posts.length > 0 ? (['news'] as const) : []), 'contact', 'privacy'];
 
 export const pages: Record<PageId, Record<Language, PageText>> = {
 	front: {
@@ -38,6 +51,20 @@ export const pages: Record<PageId, Record<Language, PageText>> = {
 			menu: 'Home',
 			title: 'Placeholder: What you do, and where',
 			description: 'Placeholder: Say in one or two sentences what a customer gets from you. Search engines show this text.'
+		}
+	},
+	news: {
+		da: {
+			path: '/nyheder/',
+			menu: 'Nyheder',
+			title: 'Nyheder fra Pladsholder',
+			description: 'Pladsholder: Skriv, hvad nyhederne handler om, og hvem de er til. Teksten vises i søgeresultater.'
+		},
+		en: {
+			path: '/en/news/',
+			menu: 'News',
+			title: 'News from Placeholder',
+			description: 'Placeholder: Say what the news is about and who it is for. Search engines show this text.'
 		}
 	},
 	contact: {
@@ -70,10 +97,26 @@ export const pages: Record<PageId, Record<Language, PageText>> = {
 	}
 };
 
-export function findPage(path: string): { id: PageId; language: Language } | undefined {
-	for (const id of pageIds) {
+const shorten = (text: string) => (text.length <= 160 ? text : text.slice(0, 159).replace(/\s+\S*$/, '') + '…');
+
+/** Every page with an address of its own: the pages above, and one for each post. */
+export const sitePages: { id: PageId; post?: Post; texts: Record<Language, PageText> }[] = [
+	...pageIds.map((id) => ({ id, texts: pages[id] })),
+	...posts.map((post) => {
+		const text = (language: Language): PageText => ({
+			path: `${pages.news[language].path}${post.id}/`,
+			menu: pages.news[language].menu,
+			title: post.texts[language].title,
+			description: shorten(post.texts[language].text.replace(/\s+/g, ' '))
+		});
+		return { id: 'news' as const, post, texts: { da: text('da'), en: text('en') } };
+	})
+];
+
+export function findPage(path: string) {
+	for (const page of sitePages) {
 		for (const language of languages) {
-			if (pages[id][language].path === path) return { id, language };
+			if (page.texts[language].path === path) return { ...page, language };
 		}
 	}
 	return undefined;

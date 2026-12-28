@@ -1,13 +1,13 @@
-import { absolute, languages, pageIds, pages } from '#lib/site.js';
+import { absolute, languages, sitePages } from '#lib/site.js';
 
 export const prerender = true;
 
 export const GET = () => {
-	const urls = pageIds.flatMap((id) => {
+	const urls = sitePages.flatMap(({ texts }) => {
 		const alternates = languages.map(
-			(language) => `<xhtml:link rel="alternate" hreflang="${language}" href="${absolute(pages[id][language].path)}"/>`
+			(language) => `<xhtml:link rel="alternate" hreflang="${language}" href="${absolute(texts[language].path)}"/>`
 		);
-		return languages.map((language) => `<url><loc>${absolute(pages[id][language].path)}</loc>${alternates.join('')}</url>`);
+		return languages.map((language) => `<url><loc>${absolute(texts[language].path)}</loc>${alternates.join('')}</url>`);
 	});
 	return new Response(
 		`<?xml version="1.0" encoding="UTF-8"?>
