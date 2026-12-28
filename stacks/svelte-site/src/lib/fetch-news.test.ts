@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,9 @@ const post = {
 	date: '2027-01-05',
 	texts: { da: { title: 'Vi åbner', text: 'Første afsnit.\n\nAndet afsnit.' }, en: { title: 'We open', text: 'One <b>paragraph</b>.' } }
 };
-const pictureName = 'vi-aabner-0123456789ab.jpg';
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const nameOf = (picture: Buffer) => `vi-aabner-${createHash('sha256').update(picture).digest('hex').slice(0, 12)}.jpg`;
+const pictureName = nameOf(jpeg);
 const illustrated = {
 	...post,
 	picture: pictureName,
@@ -65,13 +68,14 @@ describe('the address', () => {
 });
 
 describe('the pictures', () => {
-	const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 	const posts = readPosts([illustrated]);
+	const other = Buffer.from('<svg></svg>');
+	const heavy = Buffer.concat([jpeg, Buffer.alloc(200_000)]);
 	let folder: string;
 	beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), 'pictures-'))));
 	afterEach(() => vi.unstubAllGlobals());
 	const answerWith = (body: Buffer, status = 200) => {
-		const answer = vi.fn<(address: string) => Promise<Response>>(async () => new Response(new Uint8Array(body), { status }));
+		const answer = vi.fn<(address: URL) => Promise<Response>>(async () => new Response(new Uint8Array(body), { status }));
 		vi.stubGlobal('fetch', answer);
 		return answer;
 	};
@@ -80,9 +84,9 @@ describe('the pictures', () => {
 		writeFileSync(join(folder, 'own.jpg'), jpeg);
 		writeFileSync(join(folder, 'old-ba9876543210.jpg'), jpeg);
 		const answer = answerWith(jpeg);
-		await fetchPictures('https://example.com/news', posts, folder);
-		await fetchPictures('https://example.com/news', posts, folder);
-		expect(answer.mock.calls.map(([address]) => address)).toEqual([`https://example.com/news/${pictureName}`]);
+		await fetchPictures('https://example.com/news/?key=1', posts, folder);
+		await fetchPictures('https://example.com/news/?key=1', posts, folder);
+		expect(answer.mock.calls.map(([address]) => address.href)).toEqual([`https://example.com/news/${pictureName}?key=1`]);
 		expect(readFileSync(join(folder, pictureName))).toEqual(jpeg);
 		expect(readdirSync(folder).toSorted()).toEqual(['own.jpg', pictureName]);
 		await fetchPictures('https://example.com/news', [], folder);
@@ -90,13 +94,14 @@ describe('the pictures', () => {
 	});
 
 	it.each([
-		['is missing', jpeg, 404],
-		['is something else', Buffer.from('<svg></svg>'), 200],
-		['is too heavy', Buffer.concat([jpeg, Buffer.alloc(200_000)]), 200]
-	])('leave the folder as it was when one %s', async (_, body, status) => {
+		['is missing', jpeg, 404, pictureName],
+		['is something else', other, 200, nameOf(other)],
+		['is too heavy', heavy, 200, nameOf(heavy)],
+		['stopped halfway', jpeg.subarray(0, 5), 200, pictureName]
+	])('leave the folder as it was when one %s', async (_, body, status, name) => {
 		writeFileSync(join(folder, 'old-ba9876543210.jpg'), jpeg);
 		answerWith(body, status);
-		await expect(fetchPictures('https://example.com/news', posts, folder)).rejects.toThrow(pictureName);
+		await expect(fetchPictures('https://example.com/news', readPosts([{ ...illustrated, picture: name }]), folder)).rejects.toThrow(name);
 		expect(readdirSync(folder)).toEqual(['old-ba9876543210.jpg']);
 	});
 });

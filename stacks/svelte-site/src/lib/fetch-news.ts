@@ -1,5 +1,6 @@
 // Replaces news.json with the posts from an address, when every one of them can be shown:
 //   npm run news -- https://example.com/news
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,7 @@ import { languages, type Post } from './site.ts';
 
 const newsFile = fileURLToPath(new URL('news.json', import.meta.url));
 const pictureFolder = fileURLToPath(new URL('../../static/nyheder/', import.meta.url));
-// The end of the name changes with the picture, so a picture with the same name is the same picture.
+// The name ends with the first 12 characters of the picture's SHA-256, so a picture with the same name is the same picture.
 const fetchedPicture = /^[a-z0-9-]{1,200}-[0-9a-f]{12}\.jpg$/;
 const maximumPicture = 200_000;
 // 200 long posts in two languages, with room to spare.
@@ -58,12 +59,15 @@ export async function fetchPictures(address: string, posts: Post[], folder: stri
 	const fetched = new Map<string, Buffer>();
 	for (const name of wanted) {
 		if (existsSync(join(folder, name))) continue;
-		const answer = await fetch(`${address}/${name}`, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+		const place = new URL(address);
+		place.pathname = `${place.pathname.replace(/\/+$/, '')}/${name}`;
+		const answer = await fetch(place, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
 		if (!answer.ok) throw new Error(`the picture ${name} answered ${answer.status}`);
 		const picture = Buffer.from(await answer.arrayBuffer());
 		if (picture.length > maximumPicture || !picture.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
 			throw new Error(`${name} is not a JPEG of ${maximumPicture / 1000} kB at most`);
 		}
+		if (createHash('sha256').update(picture).digest('hex').slice(0, 12) !== name.slice(-16, -4)) throw new Error(`${name} is damaged, because its name doesn't fit it`);
 		fetched.set(name, picture);
 	}
 	// Nothing changes on the site until every picture is there.

@@ -47,8 +47,9 @@ The command replaces `src/lib/news.json` with the list at that address, and brin
 If a single post or picture can't be shown, or the address doesn't answer, the command fails and nothing changes. An
 empty list removes every post, so don't also write posts by hand.
 
-The list looks like the one above, but `picture` is only a file name that ends in `-`, 12 characters from `0-9a-f` and
-`.jpg`. The command gets it from the address with `/` and that name after it. A changed picture needs a new name.
+The list looks like the one above, but `picture` is only a file name. It ends in `-`, the first 12 characters of the
+picture's SHA-256 and `.jpg`, so a damaged picture is refused. The command gets it from the address with `/` and that
+name after it.
 
 ### Fetch them every hour
 
