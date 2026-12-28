@@ -27,7 +27,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [go, go-job, dotnet, svelte, svelte-entries, svelte-site, none, manifests]
+        stack:
+          - go
+          - go-job
+          - dotnet
+          - svelte
+          - svelte-entries
+          - svelte-site
+          - none
+          - manifests
     steps:
       - name: 📥 Prepare read-only workspace
         uses: devantler-tech/.github/actions/prepare-read-only-workspace@c3268c3c323a491efbc2b5b63d12eace6fa7d1a0 # v28.5.0
