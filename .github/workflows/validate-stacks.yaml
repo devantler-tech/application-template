@@ -319,6 +319,11 @@ jobs:
           expect_failure "a wrong picture for sharing" "the picture has another size than services expect"
           sed -i 's/^export const draft: boolean = true;$/export const draft: boolean = false;/' src/lib/site.ts
           expect_failure "a placeholder left in a release" "a placeholder is left"
+          # A finished site can still ask to be left out of search results.
+          sed -i -E 's/^export const (draft|searchable): boolean = true;$/export const \1: boolean = false;/' src/lib/site.ts
+          npm run build
+          grep -F 'content="noindex"' build/index.html
+          npm run test:browser -- --grep 'search engines'
 
   validate-stacks:
     name: Validate Stacks

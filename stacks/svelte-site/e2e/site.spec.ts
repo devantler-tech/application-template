@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { absolute, draft, languages, shareImage, sitePages } from '../src/lib/site';
+import { absolute, draft, languages, searchable, shareImage, sitePages } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
@@ -32,7 +32,7 @@ for (const { texts } of sitePages) {
 				await expect(page.locator('h1')).toHaveCount(1);
 				await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
 				await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', absolute(path));
-				await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(draft ? 1 : 0);
+				await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(draft || !searchable ? 1 : 0);
 				for (const other of languages) {
 					await expect(page.locator(`link[rel="alternate"][hreflang="${other}"]`)).toHaveAttribute('href', absolute(texts[other].path));
 				}
@@ -96,7 +96,8 @@ for (const { texts } of sitePages) {
 test('search engines are told about every page, or to stay away', async ({ request }) => {
 	const robots = await (await request.get('/robots.txt')).text();
 	const sitemap = await (await request.get('/sitemap.xml')).text();
-	expect(robots).toContain(draft ? 'Disallow: /' : `Sitemap: ${absolute('/sitemap.xml')}`);
+	expect(robots.includes('Disallow: /'), 'only a draft is closed').toBe(draft);
+	expect(robots.includes(`Sitemap: ${absolute('/sitemap.xml')}`), 'only a finished site for search engines lists its pages').toBe(!draft && searchable);
 	const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
 	expect(listed).toEqual(sitePages.flatMap(({ texts }) => languages.map((language) => absolute(texts[language].path))));
 });

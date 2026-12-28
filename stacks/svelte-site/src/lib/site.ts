@@ -6,6 +6,8 @@ export type Language = (typeof languages)[number];
 // While this is true, search engines are asked to stay away and placeholders are allowed.
 // Set it to false when the site is finished: the browser tests then fail on every placeholder left.
 export const draft: boolean = true;
+// Set it to false for a finished site that search engines should leave out, such as an example.
+export const searchable: boolean = true;
 
 export const siteUrl = 'https://example.invalid';
 export const siteName = 'Pladsholder';

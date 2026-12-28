@@ -3,7 +3,7 @@
 	import Front from '#lib/pages/Front.svelte';
 	import News from '#lib/pages/News.svelte';
 	import Privacy from '#lib/pages/Privacy.svelte';
-	import { absolute, company, draft, languages, pageIds, pages, shareImage, siteName } from '#lib/site.js';
+	import { absolute, company, draft, languages, pageIds, pages, searchable, shareImage, siteName } from '#lib/site.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -21,7 +21,7 @@
 <svelte:head>
 	<title>{text.title}</title>
 	<meta name="description" content={text.description} />
-	{#if draft}<meta name="robots" content="noindex" />{/if}
+	{#if draft || !searchable}<meta name="robots" content="noindex" />{/if}
 	<link rel="canonical" href={absolute(text.path)} />
 	{#each languages as language (language)}
 		<link rel="alternate" hreflang={language} href={absolute(data.texts[language].path)} />

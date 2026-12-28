@@ -25,6 +25,9 @@ npm run dev
 6. **The draft switch:** set `draft` to `false` in `src/lib/site.ts` when the site is finished. Until
    then, search engines are asked to stay away. After that, the tests fail on every placeholder left.
 
+A finished site that search engines should leave out, such as an example, also sets `searchable` to `false`
+there. Its pages then ask not to be shown in search results.
+
 For news, see [the news section](NEWS.md). To add another page, give it a name and texts in
 `src/lib/site.ts`, write it in `src/lib/pages/`, and add it
 to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow.
