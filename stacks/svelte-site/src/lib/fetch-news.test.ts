@@ -18,6 +18,7 @@ describe('the fetched posts', () => {
 	it.each([
 		['an answer that is not a list', { posts: [post] }],
 		['an address that leaves the news', [{ ...post, id: '../privatliv' }]],
+		['an address too long for a folder', [{ ...post, id: 'a'.repeat(201) }]],
 		['the same address twice', [post, post]],
 		['a day that does not exist', [{ ...post, date: '2027-02-30' }]],
 		['a missing language', [{ ...post, texts: { da: post.texts.da } }]],

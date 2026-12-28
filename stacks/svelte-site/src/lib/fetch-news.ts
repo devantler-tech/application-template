@@ -7,6 +7,8 @@ import { languages, type Post } from './site.ts';
 const newsFile = fileURLToPath(new URL('news.json', import.meta.url));
 // 200 long posts in two languages, with room to spare.
 const maximumSize = 20_000_000;
+// The site is built with a folder per post, and a folder's name has room for 255 characters.
+const maximumAddress = 200;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown, limit: number): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= limit;
@@ -19,7 +21,7 @@ export function readPosts(list: unknown): Post[] {
 	const taken = new Set<string>();
 	return list.map((entry: unknown, index) => {
 		const wrong = (what: string) => new Error(`post ${index + 1} has ${what}`);
-		if (!isRecord(entry) || typeof entry.id !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(entry.id)) throw wrong('no address the site can use');
+		if (!isRecord(entry) || !isText(entry.id, maximumAddress) || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(entry.id)) throw wrong('no address the site can use');
 		if (taken.has(entry.id)) throw wrong('the same address as another post');
 		taken.add(entry.id);
 		if (!isDay(entry.date)) throw wrong('no real date');
