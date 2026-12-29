@@ -28,7 +28,9 @@ npm run dev
 A finished site that search engines should leave out, such as an example, also sets `searchable` to `false`
 there. Its pages then ask not to be shown in search results.
 
-For news, see [the news section](NEWS.md). To add another page, give it a name and texts in
+For news, see [the news section](NEWS.md), and for opening hours, see [their page](HOURS.md).
+
+To add another page, give it a name and texts in
 `src/lib/site.ts`, write it in `src/lib/pages/`, and add it
 to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow.
 
@@ -37,7 +39,7 @@ to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and 
 | Check | Fails when | Where to change the limit |
 |---|---|---|
 | `npm run build` | A link inside the site leads nowhere | |
-| `npm test` | Two pages share an address or a title, or a text is too long for a search result | `src/lib/site.test.ts` |
+| `npm test` | Two pages share an address or a title, or a text is too long for a search result. Also when a post or the opening hours can't be right | `src/lib/site.test.ts` |
 | `npm run test:browser` | A page breaks an accessibility rule, scrolls sideways, loads more than 300 kB or 15 files, shows its main content later than 2.5 seconds on a slow phone, sets a cookie or uses an outside service. Also when a page has no title, text or picture for sharing, or the picture has the wrong size | `limits` in `e2e/site.spec.ts` |
 
 Run the browser tests on your own machine with `npm exec -- playwright install chromium`, then

@@ -239,8 +239,8 @@ jobs:
             }
             docker rm --force demo-app
           done
-      # The starter has no posts, so the news pages need some of their own to be tested.
-      - name: 📰 Test the news section
+      # The starter has no posts and no opening hours, so both need some of their own to be tested.
+      - name: 📰 Test the news section and the opening hours
         if: startsWith(matrix.stack, 'svelte-site')
         working-directory: ${{ env.APP }}
         run: |
@@ -268,6 +268,18 @@ jobs:
             }
           ]
           JSON
+          cat >src/lib/hours.json <<JSON
+          {
+            "week": [
+              [{ "start": "09:00", "end": "12:00" }, { "start": "13:00", "end": "17:30" }],
+              [{ "start": "09:00", "end": "17:30" }], [], [], [{ "start": "18:00", "end": "24:00" }], [], []
+            ],
+            "days": [
+              { "date": "$(date -d '+10 days' +%F)", "periods": [], "texts": { "da": "</script>Ferie", "en": "</script>Holiday" } },
+              { "date": "2026-01-01", "periods": [], "texts": { "da": "Nytårsdag", "en": "New Year’s Day" } }
+            ]
+          }
+          JSON
           npm test
           npm run build
           npm run test:browser
@@ -278,6 +290,7 @@ jobs:
             grep -F '&lt;script>' "$(find build -path "*/${page}/nye-tider/index.html")"
           done
           printf '[]\n' >src/lib/news.json
+          printf '{ "week": [], "days": [] }\n' >src/lib/hours.json
           rm -r static/nyheder
           npm run build
           [ -z "$(find build -name nyheder)" ] || {

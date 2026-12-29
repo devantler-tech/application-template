@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { hours } from '#lib/hours.js';
 	import Contact from '#lib/pages/Contact.svelte';
 	import Front from '#lib/pages/Front.svelte';
+	import Hours from '#lib/pages/Hours.svelte';
 	import News from '#lib/pages/News.svelte';
 	import Privacy from '#lib/pages/Privacy.svelte';
 	import { absolute, company, draft, languages, pageIds, pages, searchable, shareImage, siteName } from '#lib/site.js';
@@ -50,6 +52,7 @@
 </header>
 <main id="content" tabindex="-1">
 	<Content language={data.language} post={data.post} />
+	{#if data.id === 'contact' && hours.week.length > 0}<Hours language={data.language} />{/if}
 </main>
 <footer>
 	<p>{siteName}, {company.address}, {company.registration}</p>
