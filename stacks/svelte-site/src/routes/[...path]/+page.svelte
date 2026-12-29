@@ -42,7 +42,7 @@
 <header>
 	<a class="name" href={pages.front[data.language].path}>{siteName}</a>
 	<nav aria-label={words[data.language].menu}>
-		{#each pageIds as id (id)}
+		{#each pageIds.filter((id) => id !== 'privacy') as id (id)}
 			<a href={pages[id][data.language].path} aria-current={id !== data.id ? undefined : data.post ? 'true' : 'page'}>{pages[id][data.language].menu}</a>
 		{/each}
 		{#each languages.filter((language) => language !== data.language) as language (language)}
@@ -56,4 +56,5 @@
 </main>
 <footer>
 	<p>{siteName}, {company.address}, {company.registration}</p>
+	<p><a href={pages.privacy[data.language].path} aria-current={data.id === 'privacy' ? 'page' : undefined}>{pages.privacy[data.language].menu}</a></p>
 </footer>

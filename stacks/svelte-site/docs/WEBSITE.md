@@ -36,7 +36,8 @@ For news, see [the news section](NEWS.md), and for opening hours, see [their pag
 
 To add another page, give it a name and texts in
 `src/lib/site.ts`, write it in `src/lib/pages/`, and add it
-to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow.
+to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow. The privacy page is
+the only one that stands at the bottom of every page instead of in the menu.
 
 ## What CI checks
 

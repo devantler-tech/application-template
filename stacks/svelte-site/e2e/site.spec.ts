@@ -26,6 +26,13 @@ for (const { texts } of sitePages) {
 				await expect(page.locator('main')).toBeFocused();
 			});
 
+			test('leads to the privacy page from the bottom, not from the menu', async ({ page }) => {
+				await page.goto(path);
+				const link = `a[href="${pages.privacy[language].path}"]`;
+				await expect(page.locator(`footer ${link}`)).toHaveCount(1);
+				await expect(page.locator(`nav ${link}`)).toHaveCount(0);
+			});
+
 			test('can be found by search engines', async ({ page }) => {
 				await page.goto(path);
 				await expect(page).toHaveTitle(title);
