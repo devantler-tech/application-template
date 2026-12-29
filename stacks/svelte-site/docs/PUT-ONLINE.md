@@ -90,7 +90,7 @@ Keep the zip file somewhere safe. It is your own copy.
 Ordinary web hosting is enough. Ask whether they offer this:
 
 - **HTTPS**, the padlock in the browser, and that they renew the certificate.
-- **Files as they are.** The address `/en/contact/` must show the file `index.html` in the folder `en/contact`.
+- **Files as they are.** The address `/kontakt/` must show the file `index.html` in the folder `kontakt`.
 - **Your own page when an address doesn't exist** (a 404 page). Choose the file `/404/index.html`. Some providers use
   the file `404.html` by themselves, and it is there too.
 
@@ -128,8 +128,8 @@ engines and shared links lead to the old one.
 Try on a phone, without wifi:
 
 - [ ] The front page shows, with a padlock at the address.
-- [ ] A page further in works, such as `/en/contact/`.
-- [ ] `/not-there/` shows the website's own page with the text "This page does not exist".
+- [ ] A page further in works, such as `/kontakt/` or `/en/contact/`.
+- [ ] `/not-there/` shows the website's own page with a link to the front page, and not the provider's.
 - [ ] The address with `www` and the address with `http://` both end in the same place.
 - [ ] You can both send and receive email.
 
