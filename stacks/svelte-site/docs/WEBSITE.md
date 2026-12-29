@@ -38,6 +38,18 @@ To add another page, give it a name and texts in
 `src/lib/site.ts`, write it in `src/lib/pages/`, and add it
 to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow.
 
+## Prepare a photo
+
+Install the browser once with `npm exec -- playwright install chromium`. From the site directory, run:
+
+```sh
+npm run photo -- ./front-room.jpg front-room
+```
+
+Use the resulting `/front-room.webp` on your page. The command keeps each photo within 200 kB,
+preserves its proportions and removes camera and location metadata. JPEG, PNG and WebP files work.
+Choose a new name if a file with that name already exists. The original photo stays where it is.
+
 ## What CI checks
 
 | Check | Fails when | Where to change the limit |

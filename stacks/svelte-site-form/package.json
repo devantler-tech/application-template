@@ -17,6 +17,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
+    "photo": "node scripts/photo.mjs",
     "news": "node src/lib/fetch-news.ts",
     "test:browser": "playwright test",
     "serve:test": "PORT=4173 ORIGIN=http://127.0.0.1:4173 CONTACT_TO=mailbox@example.invalid CONTACT_PROJECT=corner-bakery AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2525 AWS_REGION=eu-central-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test node server.js",
