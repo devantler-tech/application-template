@@ -56,7 +56,7 @@
 </svelte:head>
 
 <a class="skip" href="#content">{words[data.language].skip}</a>
-<p class="wide example">{words[data.language].example} <a href={words[data.language].address}>{words[data.language].order}</a></p>
+<aside class="wide example" aria-label={words[data.language].order}>{words[data.language].example} <a href={words[data.language].address}>{words[data.language].order}</a></aside>
 <header>
 	<a class="name" href={pages.front[data.language].path}>{siteName}</a>
 	<nav aria-label={words[data.language].menu}>

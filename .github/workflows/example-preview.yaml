@@ -63,9 +63,15 @@ jobs:
           montage phone*.png -tile 7x -geometry 390x+10+10 -gravity north /tmp/phone.jpg
           montage wide*.png -tile 4x -geometry 900x+10+10 -gravity north /tmp/wide.jpg
           cp /tmp/phone.jpg /tmp/wide.jpg .
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Print the pictures
         if: always()
-        with:
-          name: preview
-          path: shots
-          retention-days: 7
+        run: |
+          set -euo pipefail
+          cd shots
+          convert phone.jpg -resize 60% -quality 70 phone-s.jpg
+          convert wide.jpg -resize 45% -quality 70 wide-s.jpg
+          for file in phone-s.jpg wide-s.jpg vaerksted.jpg del.jpg nyheder/klar-til-foraaret.jpg; do
+            echo "FILE $file"
+            base64 -w 4000 "$file" | sed 's/^/DATA /'
+          done
+          echo FILE end
