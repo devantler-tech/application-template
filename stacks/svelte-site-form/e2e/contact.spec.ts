@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { pages } from '../src/lib/site';
+import { languages, pages } from '../src/lib/site';
 import { startMailServer } from './mail-server';
 
 // The stand-in for Amazon SES that the serve:test script points the site at.
@@ -36,17 +36,25 @@ test('a visitor can correct a message and send it once', async ({ page }) => {
 	expect(mail.mails[0].content).toContain('Hvad koster det?');
 });
 
-test('a message that could not be sent stays in the form', async ({ page }) => {
-	mail.refuse = true;
-	await page.goto(pages.contact.en.path);
-	await page.getByLabel('Name').fill('Åse');
-	await page.getByLabel('Email address').fill('aase@example.invalid');
-	await page.getByLabel('Message').fill('What does it cost?');
-	await page.getByRole('button', { name: 'Send message' }).click();
-	await expect(page.getByRole('alert')).toContainText('was not sent');
-	await expect(page.getByRole('alert').getByRole('link')).toHaveAttribute('href', /^mailto:/);
-	await expect(page.getByLabel('Message')).toHaveValue('What does it cost?');
-});
+const words = {
+	da: { name: 'Navn', email: 'Mailadresse', text: 'Besked', send: 'Send besked', failed: 'blev ikke sendt' },
+	en: { name: 'Name', email: 'Email address', text: 'Message', send: 'Send message', failed: 'was not sent' }
+};
+for (const language of languages) {
+	const { name, email, text, send, failed } = words[language];
+
+	test(`a message that could not be sent stays in the form (${language})`, async ({ page }) => {
+		mail.refuse = true;
+		await page.goto(pages.contact[language].path);
+		await page.getByLabel(name).fill('Åse');
+		await page.getByLabel(email).fill('aase@example.invalid');
+		await page.getByLabel(text).fill('What does it cost?');
+		await page.getByRole('button', { name: send }).click();
+		await expect(page.getByRole('alert')).toContainText(failed);
+		await expect(page.getByRole('alert').getByRole('link')).toHaveAttribute('href', /^mailto:/);
+		await expect(page.getByLabel(text)).toHaveValue('What does it cost?');
+	});
+}
 
 test.describe('with scripts', () => {
 	// The accessibility check is a script itself.

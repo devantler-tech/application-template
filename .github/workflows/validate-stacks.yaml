@@ -289,6 +289,23 @@ jobs:
             grep -oE 'href="/[^"]*(vi-aabner|nye-tider)/"' "${file}" | head -n 1 | grep -F nye-tider
             grep -F '&lt;script>' "$(find build -path "*/${page}/nye-tider/index.html")"
           done
+          # The same site in Danish only: one line changes, and posts and hours need no English.
+          cp src/lib/site.ts "${RUNNER_TEMP}/two-languages"
+          sed -i "s/^export const languages: readonly Language\[\] = \['da', 'en'\];$/export const languages: readonly Language[] = ['da'];/" src/lib/site.ts
+          grep -Fx "export const languages: readonly Language[] = ['da'];" src/lib/site.ts
+          for file in src/lib/news.json src/lib/hours.json; do
+            jq 'walk(if type == "object" then del(.en) else . end)' "${file}" >"${RUNNER_TEMP}/danish"
+            cp "${RUNNER_TEMP}/danish" "${file}"
+          done
+          npm run check
+          npm test
+          npm run build
+          if grep -rE 'href="/en/|lang="en"|Placeholder' build --include='*.html' --include='*.xml'; then
+            echo "::error::the Danish site still has something in English"
+            exit 1
+          fi
+          npm run test:browser
+          cp "${RUNNER_TEMP}/two-languages" src/lib/site.ts
           printf '[]\n' >src/lib/news.json
           printf '{ "week": [], "days": [] }\n' >src/lib/hours.json
           rm -r static/nyheder

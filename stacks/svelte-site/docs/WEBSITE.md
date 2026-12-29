@@ -28,6 +28,10 @@ npm run dev
 A finished site that search engines should leave out, such as an example, also sets `searchable` to `false`
 there. Its pages then ask not to be shown in search results.
 
+**In Danish only:** take `'en'` out of `languages` in `src/lib/site.ts`. The English pages, the links to them and their
+place in the sitemap are then gone, and posts and opening hours need no English text. The English texts that are left
+in the files are never published. The site is a finished one-language site without deleting them.
+
 For news, see [the news section](NEWS.md), and for opening hours, see [their page](HOURS.md).
 
 To add another page, give it a name and texts in
