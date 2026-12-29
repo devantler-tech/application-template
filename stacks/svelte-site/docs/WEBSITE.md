@@ -39,6 +39,21 @@ To add another page, give it a name and texts in
 to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow. The privacy page is
 the only one that stands at the bottom of every page instead of in the menu.
 
+## Hand it over
+
+A customer who takes care of the hosting gets one zip file with the finished website and its code. Set
+`siteUrl` to the customer's own address first.
+
+```sh
+npm run build && npm run test:browser
+cp build/404/index.html build/404.html
+git archive --output website.zip HEAD && zip -qr website.zip build
+```
+
+Send it together with the text of [Put the website online](PUT-ONLINE.md), which is for somebody who has never
+seen the code. A site with a contact form can't be handed over as files alone, so use `svelte-site` for a
+customer who wants to host it.
+
 ## What CI checks
 
 | Check | Fails when | Where to change the limit |

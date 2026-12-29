@@ -111,12 +111,17 @@ test('search engines are told about every page, or to stay away', async ({ reque
 });
 
 test('an unknown address says so', async ({ page }) => {
-	const response = await page.goto('/unknown/');
-	expect(response?.status()).toBe(404);
-	if (image) {
-		await expect(page.getByRole('heading')).toHaveText('Siden findes ikke');
-		expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+	const missing: string[] = [];
+	page.on('requestfailed', (request) => missing.push(request.url()));
+	for (const path of ['/unknown/', '/en/unknown/']) {
+		const response = await page.goto(path);
+		expect(response?.status()).toBe(404);
+		if (image) {
+			await expect(page.getByRole('heading')).toHaveText('Siden findes ikke');
+			expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+		}
 	}
+	expect(missing, 'the page has its look at any depth').toEqual([]);
 });
 
 test('the server sends security headers and keeps only named files', async ({ page, request }) => {
