@@ -213,7 +213,7 @@ jobs:
             | [
                 ($e | map(select(.value.id == "checkout-shared-policies")) | length) == 1,
                 ($e | map(select(.key <= $k and (.value | has("if")))) | length) == 0,
-                ($e | map(select(.key > $k)) | length) == 7,
+                ($e | map(select(.key > $k)) | length) == 8,
                 ($e | map(select(.value.id == "prepare-kyverno")) | length) == 1,
                 ($e | map(select(.value.id == "prepare-kyverno")) | .[0].key)
                   < ($e | map(select(.value.run == "sh scripts/platform-vpa-floor.test.sh")) | .[0].key),
@@ -942,6 +942,21 @@ jobs:
             tenant-network-policy-unconstrained.yaml \
             --values-file tenant-values.yaml \
             --userinfo platform-user-info.yaml
+
+      - name: 🔗 Assert that a release keeps the app answering
+        id: assert-release-keeps-answering
+        if: "!cancelled() && steps.checkout-shared-policies.outcome == 'success'"
+        # A new project runs one replica, so its old pod may stop only after the
+        # new one is ready, and has to wait until the gateway has dropped it.
+        run: |
+          set -euo pipefail
+
+          kubectl kustomize deploy/ \
+            | yq eval 'select(.kind == "Deployment")' - \
+            | yq eval --exit-status '.spec | [
+              .strategy.rollingUpdate.maxUnavailable == 0,
+              .template.spec.containers[0].lifecycle.preStop.sleep.seconds >= 10
+            ] | all' -
 
       - name: 🔗 Assert the spread-pods lockstep
         id: assert-spread-lockstep
