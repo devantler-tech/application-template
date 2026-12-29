@@ -84,7 +84,7 @@ jobs:
     steps:
       - &prepare-workspace
         name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
       - name: 🧪 Validate drift-gate contract
         id: validate-drift-gate-contract
         run: |
@@ -1088,7 +1088,7 @@ jobs:
           egress-policy: audit
       - name: 📣 Open or update the drift issue
         if: needs.validate-scaffold.result != 'success' || needs.admissibility.result != 'success' || needs.pod-security-admission.result != 'success'
-        uses: devantler-tech/.github/actions/upsert-issue@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
+        uses: devantler-tech/.github/actions/upsert-issue@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
         with:
           title: "Scheduled scaffold validation is failing on main"
           body: |
@@ -1102,7 +1102,7 @@ jobs:
             Read the failing step's message first: a check that could not evaluate its input names that as its cause, separately from a policy verdict. This issue is updated by every failing scheduled run and closed by the next passing one.
       - name: ✅ Close the drift issue
         if: needs.validate-scaffold.result == 'success' && needs.admissibility.result == 'success' && needs.pod-security-admission.result == 'success'
-        uses: devantler-tech/.github/actions/upsert-issue@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
+        uses: devantler-tech/.github/actions/upsert-issue@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
         with:
           title: "Scheduled scaffold validation is failing on main"
           open: "false"
