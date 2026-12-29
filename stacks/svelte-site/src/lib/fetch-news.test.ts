@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchPictures, fetchPosts, readPosts } from './fetch-news.js';
 
+// These tests need two languages, also on a site that is published in one.
+vi.mock('./site.js', async (original) => ({ ...(await original<object>()), languages: ['da', 'en'] }));
+
 const post = {
 	id: 'vi-aabner',
 	date: '2027-01-05',
