@@ -20,8 +20,9 @@ npm run dev
 3. **The privacy page:** say what you really keep, why, for how long and who else sees it. If you add a
    form, statistics, a video or a map, change the page in the same pull request.
 4. **The look:** `src/app.css` and `static/favicon.svg`.
-5. **The picture shown when somebody shares a link:** put a PNG or JPEG of 1200 by 630 pixels in `static/`,
-   name it in `shareImage` in `src/lib/site.ts`, and delete `static/pladsholder.png`.
+5. **The picture shown when somebody shares a link:** `npm run share` makes it from the name, the first photo, the
+   heading and the colours of the front page. It is `static/share.jpg`. Name it in `shareImage` in `src/lib/site.ts`,
+   and delete `static/pladsholder.png`. A PNG or JPEG of your own works too, at 1200 by 630 pixels.
 6. **The draft switch:** set `draft` to `false` in `src/lib/site.ts` when the site is finished. Until
    then, search engines are asked to stay away. After that, the tests fail on every placeholder left.
 
@@ -38,6 +39,17 @@ To add another page, give it a name and texts in
 `src/lib/site.ts`, write it in `src/lib/pages/`, and add it
 to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow. The privacy page is
 the only one that stands at the bottom of every page instead of in the menu.
+
+## Look at every page
+
+```sh
+npm exec -- playwright install chromium
+npm run look
+```
+
+Then open `look/index.html`. It shows every page on a phone and on a computer, and the one for an unknown address.
+A page that isn't there, or that misses a file, is named in the terminal. The pictures are for you: they are not
+part of the website, and Git leaves them out.
 
 ## Hand it over
 
