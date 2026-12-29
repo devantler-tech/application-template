@@ -63,6 +63,7 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+		min-height: 0;
 		max-height: 22rem;
 		object-fit: cover;
 	}
@@ -97,7 +98,7 @@
 	@media (min-width: 46rem) {
 		.hero { grid-template-columns: 1fr 1fr; }
 		.hero > div { padding: 3rem; }
-		img { max-height: 30rem; }
+		img { max-height: none; }
 		ol { grid-template-columns: repeat(3, 1fr); }
 	}
 </style>
