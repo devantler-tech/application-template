@@ -15,7 +15,7 @@ const share = { width: 1200, height: 630 };
 const usage = 'use: npm run photo -- <file> <name>, npm run share -- [file] or npm run look';
 
 /** Draws the photo again as a JPEG. That turns it the right way up, and leaves out where and when it was taken. */
-async function lighten(page: Page, file: string, side: number, bytes: number): Promise<Buffer> {
+async function lighten(page: Page, file: string, side: number, bytes: number): Promise<{ picture: Buffer; size: string }> {
 	await page.setContent('<input type="file">');
 	await page.locator('input').setInputFiles(file);
 	const drawn = await page.locator('input').evaluate(
@@ -35,7 +35,7 @@ async function lighten(page: Page, file: string, side: number, bytes: number): P
 				context.drawImage(picture, 0, 0, canvas.width, canvas.height);
 				for (const quality of [0.82, 0.74, 0.66]) {
 					const data = canvas.toDataURL('image/jpeg', quality).split(',')[1];
-					if (data.length * 0.75 <= limits.bytes) return data;
+					if (data.length * 0.75 <= limits.bytes) return { data, size: `width="${canvas.width}" height="${canvas.height}"` };
 				}
 			}
 			return undefined;
@@ -43,7 +43,7 @@ async function lighten(page: Page, file: string, side: number, bytes: number): P
 		{ side, bytes }
 	);
 	if (drawn === undefined) throw new Error(`${file} is not a picture the browser can read`);
-	return Buffer.from(drawn, 'base64');
+	return { picture: Buffer.from(drawn.data, 'base64'), size: drawn.size };
 }
 
 /** Starts the finished site, and stops it again afterwards. */
@@ -66,16 +66,16 @@ async function withSite(work: () => Promise<void>) {
 async function makePhoto(browser: Browser, file: string, name: string) {
 	if (!/^([a-z0-9-]+\/)?[a-z0-9-]+$/.test(name)) throw new Error('write the name with small letters a to z, numbers and hyphens, such as front or nyheder/sommer');
 	const target = `static/${name}.jpg`;
-	const picture = await lighten(await browser.newPage(), file, photo.side, photo.bytes);
+	const { picture, size } = await lighten(await browser.newPage(), file, photo.side, photo.bytes);
 	mkdirSync(dirname(target), { recursive: true });
 	writeFileSync(target, picture);
-	console.log(`${target}: ${Math.ceil(picture.length / 1000)} kB. Use it as /${name}.jpg, and say what it shows in alt.`);
+	console.log(`${target}: ${Math.ceil(picture.length / 1000)} kB. Use it as <img src="/${name}.jpg" ${size} alt="What it shows" />`);
 }
 
 /** The site's name and the front page's heading in the site's own colours, beside a photo if there is one. */
 async function makeShare(browser: Browser, file?: string) {
 	const page = await browser.newPage({ viewport: share });
-	const background = file && `data:image/jpeg;base64,${(await lighten(page, file, photo.side, photo.bytes)).toString('base64')}`;
+	const background = file && `data:image/jpeg;base64,${(await lighten(page, file, photo.side, photo.bytes)).picture.toString('base64')}`;
 	await page.goto(address + pages.front[languages[0]].path);
 	const site = await page.locator('h1').evaluate((heading: HTMLElement) => {
 		const { fontFamily } = getComputedStyle(heading);
@@ -99,7 +99,7 @@ async function makeShare(browser: Browser, file?: string) {
 			if (background) card.append(make('div', `background:url(${background}) center/cover`));
 			document.body.replaceChildren(card);
 			// The largest letters that leave room for every word.
-			for (let size = 96; size >= 36; size -= 4) {
+			for (let size = 80; size >= 36; size -= 4) {
 				title.style.fontSize = `${size}px`;
 				if (words.scrollHeight <= innerHeight && title.scrollWidth <= title.clientWidth) break;
 			}
