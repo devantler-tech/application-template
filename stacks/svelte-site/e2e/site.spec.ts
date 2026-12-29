@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { absolute, draft, languages, searchable, shareImage, sitePages } from '../src/lib/site';
+import { comingDays, hours, structuredHours, today } from '../src/lib/hours';
+import { absolute, draft, languages, pages, searchable, shareImage, sitePages } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
@@ -131,3 +132,19 @@ test('the server sends security headers and keeps only named files', async ({ pa
 	expect([301, 308]).toContain(slashless.status());
 	expect(new URL(slashless.headers()['location'], slashless.url()).href).toBe(new URL('/kontakt/', slashless.url()).href);
 });
+
+for (const language of languages) {
+	const { path } = pages.contact[language];
+
+	test(`${path} says when it is open, to people and to search engines`, async ({ page }) => {
+		await page.goto(path);
+		const structured = page.locator('script[type="application/ld+json"]');
+		await expect(structured).toHaveCount(hours.week.length > 0 ? 1 : 0);
+		if (hours.week.length === 0) return;
+		expect(JSON.parse((await structured.textContent()) ?? '')).toEqual(structuredHours(hours, today()));
+		await expect(page.getByRole('rowheader')).toHaveCount(7);
+		const days = comingDays(hours, today());
+		await expect(page.locator('main time')).toHaveCount(days.length);
+		for (const { texts } of days) await expect(page.locator('main')).toContainText(texts[language]);
+	});
+}
