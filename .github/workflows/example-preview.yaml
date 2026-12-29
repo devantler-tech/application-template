@@ -25,52 +25,30 @@ jobs:
       - name: Prepare the photos
         run: |
           set -euo pipefail
-          [[ -f static/vaerksted.jpg ]] && exit 0
-          sudo apt-get install -y -qq imagemagick >/dev/null
           agent='devantler-tech example website (https://devantler.tech)'
           from=https://commons.wikimedia.org/wiki/Special:FilePath
           curl -fsSL -A "$agent" "$from/Bicycle_wheel_truing_stand.jpg" -o /tmp/wheel.jpg
           curl -fsSL -A "$agent" "$from/Chainoiling.jpg" -o /tmp/chain.jpg
-          mkdir -p static/nyheder
-          convert /tmp/wheel.jpg -auto-orient -resize 960x720^ -gravity center -extent 960x720 -strip -interlace Plane -quality 72 static/vaerksted.jpg
-          convert /tmp/chain.jpg -auto-orient -resize 800x800 -strip -interlace Plane -quality 78 static/nyheder/klar-til-foraaret.jpg
-          cat >/tmp/share.html <<HTML
-          <body style="margin:0;display:grid;grid-template-columns:600px 600px;width:1200px;height:630px;background:#0e4d3a;color:#fff;font-family:system-ui,sans-serif">
-          <div style="padding:70px 50px"><div style="color:#f5cf3a;font-size:40px;font-weight:800">Eksempelby Cykler</div>
-          <div style="font-size:80px;font-weight:700;line-height:1.1;margin-top:60px;letter-spacing:-2px">Din cykel, klar igen</div></div>
-          <img src="data:image/jpeg;base64,$(base64 -w0 static/vaerksted.jpg)" style="width:600px;height:630px;object-fit:cover">
-          HTML
-          npm exec -- playwright screenshot --viewport-size=1200,630 file:///tmp/share.html /tmp/share.png
-          convert /tmp/share.png -strip -quality 82 static/del.jpg
-          ls -l static static/nyheder
+          time npm run photo -- /tmp/wheel.jpg vaerksted
+          time npm run photo -- /tmp/chain.jpg nyheder/klar-til-foraaret
+          time npm run share -- /tmp/wheel.jpg
+          file static/*.jpg static/nyheder/*.jpg
       - run: npm test
       - run: npm run build
       - run: npm run test:browser
-      - name: Take a picture of every page
+      - run: time npm run look
         if: always()
-        run: |
-          set -euo pipefail
-          npm run serve:test & sleep 4
-          mkdir -p shots
-          for path in $(grep -o '<loc>[^<]*' build/sitemap.xml | sed 's#<loc>https://[^/]*##'); do
-            name=$(tr '/' '_' <<<"$path")
-            npm exec -- playwright screenshot --full-page --viewport-size=390,844 "http://127.0.0.1:4173$path" "shots/phone$name.png"
-            npm exec -- playwright screenshot --full-page --viewport-size=1440,900 "http://127.0.0.1:4173$path" "shots/wide$name.png"
-          done
-          cp -r static/*.jpg static/nyheder shots/
-          sudo apt-get install -y -qq imagemagick >/dev/null
-          cd shots
-          montage phone*.png -tile 7x -geometry 390x+10+10 -gravity north /tmp/phone.jpg
-          montage wide*.png -tile 4x -geometry 900x+10+10 -gravity north /tmp/wide.jpg
-          cp /tmp/phone.jpg /tmp/wide.jpg .
+        shell: bash
       - name: Print the pictures
         if: always()
         run: |
           set -euo pipefail
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          mkdir shots
+          montage look/phone*.png -tile 7x -geometry 230x+6+6 -gravity north -quality 70 shots/phone.jpg
+          cp static/*.jpg static/nyheder/*.jpg shots/
           cd shots
-          convert phone.jpg -resize 60% -quality 70 phone-s.jpg
-          convert wide.jpg -resize 45% -quality 70 wide-s.jpg
-          for file in phone-s.jpg wide-s.jpg vaerksted.jpg del.jpg nyheder/klar-til-foraaret.jpg; do
+          for file in *.jpg; do
             echo "FILE $file"
             base64 -w 4000 "$file" | sed 's/^/DATA /'
           done

@@ -32,7 +32,7 @@
 		<p>{text.intro}</p>
 		<p><a class="action" href={pages.prices[language].path}>{text.action}</a></p>
 	</div>
-	<img src="/vaerksted.jpg" alt={text.picture} width="960" height="720" fetchpriority="high" />
+	<img src="/vaerksted.jpg" alt={text.picture} width="1200" height="798" fetchpriority="high" />
 </div>
 <h2>{text.steps}</h2>
 <ol>

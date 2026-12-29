@@ -18,6 +18,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "news": "node src/lib/fetch-news.ts",
+    "photo": "node src/lib/pictures.ts photo",
+    "share": "npm run build && node src/lib/pictures.ts share",
+    "look": "npm run build && node src/lib/pictures.ts look",
     "test:browser": "playwright test",
     "serve:test": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
   },
