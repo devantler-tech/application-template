@@ -1,0 +1,68 @@
+# Publishes the posts a customer writes for this website, such as in our customer portal.
+# It does nothing until the repository variable NEWS_ADDRESS holds the https address of the
+# posts. docs/NEWS.md says how it works.
+name: 📰 Update News
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer list replaces an older one, so two runs never write at once.
+concurrency:
+  group: update-news
+  cancel-in-progress: false
+
+jobs:
+  update-news:
+    name: Update news
+    if: vars.NEWS_ADDRESS != ''
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # proves this run's identity to the GitHub token broker
+    steps:
+      - name: 🛡️ Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: 📑 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ⚙️ Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      # The command refuses the whole list when one post can't be shown, and leaves the file as
+      # it was. It needs no installed packages.
+      - name: 📥 Fetch the posts
+        id: fetch-news
+        env:
+          NEWS_ADDRESS: ${{ vars.NEWS_ADDRESS }}
+        run: node src/lib/fetch-news.ts "$NEWS_ADDRESS"
+      # The policy .github/chainguard/update-news.sts.yaml in devantler-tech/.github gives this
+      # workflow on main a token for this repository only. It can't change workflow files.
+      - name: 🔑 Get a token from the token broker
+        id: token
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        with:
+          domain: sts.platform.devantler.tech
+          scope: devantler-tech
+          identity: update-news
+      - name: 📰 Propose the newest posts
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: bash .github/scripts/propose-news.sh "$GITHUB_SHA"
+      - name: Summarize a failed news refresh
+        if: ${{ failure() && steps.fetch-news.outcome == 'failure' }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### News refresh failed
+
+          The site is still serving its previous news. Check the configured feed,
+          then run **Update News** again after it recovers.
+          EOF
