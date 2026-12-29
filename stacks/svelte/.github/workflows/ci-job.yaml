@@ -12,7 +12,7 @@ jobs:
       contents: read # checkout only; proposed code receives no credential
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@d31bec4382d369830bd2531fe39b058fe8407953 # v28.8.1
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
       - name: ⚙️ Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
