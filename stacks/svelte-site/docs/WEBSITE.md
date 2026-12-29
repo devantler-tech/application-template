@@ -20,9 +20,11 @@ npm run dev
 3. **The privacy page:** say what you really keep, why, for how long and who else sees it. If you add a
    form, statistics, a video or a map, change the page in the same pull request.
 4. **The look:** `src/app.css` and `static/favicon.svg`.
-5. **The picture shown when somebody shares a link:** put a PNG or JPEG of 1200 by 630 pixels in `static/`,
-   name it in `shareImage` in `src/lib/site.ts`, and delete `static/pladsholder.png`.
-6. **The draft switch:** set `draft` to `false` in `src/lib/site.ts` when the site is finished. Until
+5. **The photos:** see [pictures](#pictures).
+6. **The picture shown when somebody shares a link:** make it with `npm run share`, name it in `shareImage` in
+   `src/lib/site.ts`, and delete `static/pladsholder.png`. One you have made yourself is a PNG or JPEG of 1200 by 630
+   pixels in `static/`.
+7. **The draft switch:** set `draft` to `false` in `src/lib/site.ts` when the site is finished. Until
    then, search engines are asked to stay away. After that, the tests fail on every placeholder left.
 
 A finished site that search engines should leave out, such as an example, also sets `searchable` to `false`
@@ -33,6 +35,20 @@ For news, see [the news section](NEWS.md), and for opening hours, see [their pag
 To add another page, give it a name and texts in
 `src/lib/site.ts`, write it in `src/lib/pages/`, and add it
 to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow.
+
+## Pictures
+
+Three commands make them, with the browser that the tests use. Install it once with
+`npm exec -- playwright install chromium`.
+
+| Command | What you get |
+|---|---|
+| `npm run photo -- ~/photo.jpg front` | `static/front.jpg`, light enough for the page and without the place it was taken. Two of them fit on one page. For a post, write `nyheder/` before the name |
+| `npm run share -- ~/photo.jpg` | `static/del.jpg`, with the company's name, the heading of the front page, your colour and the photo. Leave the photo out for only the words |
+| `npm run look` | A picture of every page on a phone and a computer. Open `look/index.html` to see them all at once before you show the site to anybody |
+
+`npm run photo` prints the line to put in the page. Write what the photo shows in `alt`. The width and height keep the text
+from jumping while the photo loads.
 
 ## What CI checks
 

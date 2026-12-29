@@ -18,6 +18,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "news": "node src/lib/fetch-news.ts",
+    "photo": "node src/lib/pictures.ts photo",
+    "share": "npm run build && node src/lib/pictures.ts share",
+    "look": "npm run build && node src/lib/pictures.ts look",
     "test:browser": "playwright test",
     "serve:test": "PORT=4173 ORIGIN=http://127.0.0.1:4173 CONTACT_TO=mailbox@example.invalid CONTACT_PROJECT=corner-bakery AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2525 AWS_REGION=eu-central-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test node server.js",
     "start": "node server.js"

@@ -297,6 +297,40 @@ jobs:
             echo "::error::the site still has a news page without any post"
             exit 1
           }
+      - name: 🖼️ Make the pictures
+        if: startsWith(matrix.stack, 'svelte-site')
+        working-directory: ${{ env.APP }}
+        run: |
+          set -eu
+          cp src/lib/site.ts "${RUNNER_TEMP}/before-pictures"
+          # A large picture that a JPEG can't make small without help: every point has another colour.
+          cat >"${RUNNER_TEMP}/photo.html" <<'HTML'
+          <canvas width="2400" height="1800" style="position:fixed;inset:0"></canvas>
+          <script>
+            const canvas = document.querySelector('canvas');
+            const context = canvas.getContext('2d');
+            const picture = context.createImageData(canvas.width, canvas.height);
+            for (let at = 0; at < picture.data.length; at++) picture.data[at] = at % 4 === 3 ? 255 : Math.random() * 255;
+            context.putImageData(picture, 0, 0);
+          </script>
+          HTML
+          npm exec -- playwright screenshot --viewport-size=2400,1800 "file://${RUNNER_TEMP}/photo.html" "${RUNNER_TEMP}/photo.png"
+          npm run photo -- "${RUNNER_TEMP}/photo.png" front
+          [ "$(stat -c %s static/front.jpg)" -le 130000 ]
+          if npm run photo -- package.json wrong; then
+            echo "::error::something that is no picture became a photo"
+            exit 1
+          fi
+          npm run share -- "${RUNNER_TEMP}/photo.png"
+          sed -i "s|'/pladsholder.png'|'/del.jpg'|" src/lib/site.ts
+          npm run build
+          npm run test:browser -- --grep 'when somebody shares it'
+          npm run look
+          pages="$(grep -o '<h2>' look/index.html | wc -l)"
+          [ "${pages}" -ge 6 ]
+          [ "$(find look -name '*.png' | wc -l)" -eq "$((pages * 2))" ]
+          cp "${RUNNER_TEMP}/before-pictures" src/lib/site.ts
+          rm -r look static/front.jpg static/del.jpg
       # A check that cannot fail protects nobody, so each fault must stop the site by name.
       - name: 🚨 Put each fault in
         if: matrix.stack == 'svelte-site'
