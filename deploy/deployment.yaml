@@ -23,12 +23,11 @@ spec:
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
-      # Allow the rollout to retire the old replica instead of being forced to
-      # surge an extra pod onto a possibly-unschedulable or cold (cache-less)
-      # node. With maxUnavailable: 0 a surge pod that cannot be scheduled or
-      # cannot pull the (private) image wedges the whole rollout. Trade-off: a
-      # brief unavailable window during deploys, acceptable for a fresh tenant.
-      maxUnavailable: 1
+      # Start the new version before the old one stops. With a single replica,
+      # `maxUnavailable: 1` would take the app down at every release until the
+      # new pod is ready. If the new pod cannot start, the release fails and
+      # visitors keep the old version.
+      maxUnavailable: 0
   template:
     metadata:
       labels:
@@ -134,6 +133,13 @@ spec:
               port: 3000
             initialDelaySeconds: 5
             periodSeconds: 10
+          # Visits can still reach a replaced pod for a few seconds. Keep it
+          # answering until the gateway has dropped it. The kubelet does the
+          # waiting, so the image needs no shell.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           volumeMounts:
             # `readOnlyRootFilesystem: true` (above) makes the whole container
             # root filesystem read-only, so the app cannot write anywhere unless
