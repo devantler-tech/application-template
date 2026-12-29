@@ -87,6 +87,14 @@ test('the team sees each submission once and can export retained records', async
 	expect((await page.request.get('/team/export', { maxRedirects: 0 })).status()).toBe(303);
 });
 
+test('no page replaces what a visitor typed while it was loading', async ({ page }) => {
+	for (const path of ['/', '/team/login']) {
+		await page.goto(path);
+		// A page that sends no script has nothing that could take over its fields.
+		await expect(page.locator('script, link[rel="modulepreload"]')).toHaveCount(0);
+	}
+});
+
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 

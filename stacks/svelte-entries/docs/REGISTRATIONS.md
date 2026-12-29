@@ -1,7 +1,10 @@
 # Registration starter
 
 This app collects a name and email address, shows registrations after team sign-in,
-and downloads the same records as a UTF-8 CSV. The public form works without JavaScript.
+and downloads the same records as a UTF-8 CSV. The pages
+send no scripts, so a slow connection never loses what a visitor typed. If one of your
+pages needs a script, set `csr = true` in its `+page.ts` and give its fields no `value`,
+or Svelte replaces what was typed before the script arrived.
 Start by replacing the form's wording and fields with those your team actually needs.
 
 ## Start locally
