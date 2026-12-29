@@ -29,7 +29,7 @@ describe('opening hours', () => {
 		['a date that does not exist', { ...shop, days: [{ ...shop.days[0], date: '2027-02-30' }] }, '2027-02-30: write a real date'],
 		['a date twice', { ...shop, days: [shop.days[0], shop.days[0]] }, '2027-12-31: this date is there twice'],
 		['a wrong time on another day', { ...shop, days: [{ ...shop.days[0], periods: [{ start: '09:00', end: '25:00' }] }] }, '2027-12-31: write times'],
-		['another day without a reason', { ...shop, days: [{ ...shop.days[0], texts: { da: 'Nytårsaften', en: ' ' } }] }, '2027-12-31: say why in 1 to 60 characters (en)']
+		['another day without a reason', { ...shop, days: [{ ...shop.days[0], texts: { da: ' ', en: 'New Year’s Eve' } }] }, '2027-12-31: say why in 1 to 60 characters (da)']
 	])('are refused with %s', (_, wrong, problem) => {
 		expect(hoursProblems(wrong)).toEqual([expect.stringContaining(problem)]);
 	});

@@ -1,7 +1,8 @@
 import news from './news.json' with { type: 'json' };
 
-export const languages = ['da', 'en'] as const;
-export type Language = (typeof languages)[number];
+export type Language = 'da' | 'en';
+// The languages the site is published in. Without 'en', the English pages and the links to them are gone.
+export const languages: readonly Language[] = ['da', 'en'];
 
 // While this is true, search engines are asked to stay away and placeholders are allowed.
 // Set it to false when the site is finished: the browser tests then fail on every placeholder left.
@@ -113,7 +114,7 @@ export const sitePages: { id: PageId; post?: Post; texts: Record<Language, PageT
 			title: post.texts[language].title,
 			description: shorten(post.texts[language].text.replace(/\s+/g, ' '))
 		});
-		return { id: 'news' as const, post, texts: { da: text('da'), en: text('en') } };
+		return { id: 'news' as const, post, texts: Object.fromEntries(languages.map((language) => [language, text(language)])) as Record<Language, PageText> };
 	})
 ];
 
