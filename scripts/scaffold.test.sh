@@ -288,6 +288,43 @@ check_svelte_entries() {
 	fi
 }
 
+check_svelte_accounts() {
+	check_svelte "$1"
+	for path in docs/ACCOUNTS.md src/routes/account/+page.svelte src/routes/owner/+page.svelte 'src/routes/note/[id]/+page.svelte'; do
+		[ -f "$dir/$path" ] || fail "$label: missing $path"
+	done
+	for path in src/routes/team src/lib/server/team-session.ts src/lib/server/contact.ts docs/REGISTRATIONS.md; do
+		[ ! -e "$dir/$path" ] || fail "$label: unexpected $path"
+	done
+	for path in compose.yaml src/routes/+layout.ts src/routes/+layout.svelte src/lib/server/database.ts e2e/screens.ts; do
+		cmp -s "$repo_root/stacks/svelte-entries/$path" "$dir/$path" || fail "$label: $path differs from the registration starter"
+	done
+	for path in src/lib/server/mail.ts e2e/mail-server.ts; do
+		cmp -s "$repo_root/stacks/svelte-site-form/$path" "$dir/$path" || fail "$label: $path differs from the contact form"
+	done
+	jq -e '.dependencies["better-auth"] | test("^[0-9]+[.][0-9]+[.][0-9]+$")' "$dir/package.json" >/dev/null ||
+		fail "$label: Better Auth needs an exact version"
+	yq -e '.jobs.stack.steps[].run | select(. != null and contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
+		fail "$label: CI must test accounts in a browser"
+	[ -d "$dir/deploy" ] || return 0
+	kubectl kustomize "$dir/deploy" >"$work/accounts.yaml"
+	yq eval-all -o=json '[.]' "$work/accounts.yaml" | jq -e '
+		(any(.[]; .kind == "Cluster" and .metadata.name == "demo-app-db")) and
+		(any(.[]; .kind == "ExternalSecret" and .spec.target.name == "demo-app-secrets" and
+			.spec.data[0].secretKey == "better-auth-secret")) and
+		(any(.[]; .kind == "ServiceAccount" and .metadata.name == "mail-sender")) and
+		(.[] | select(.kind == "Deployment") | .spec.template.spec |
+			.serviceAccountName == "mail-sender" and
+			(.containers[0].env | map({key: .name, value: (.value // .valueFrom.secretKeyRef)}) | from_entries |
+				.ORIGIN == "https://demo-app.platform.devantler.tech" and .OWNER_EMAIL == "owner@example.invalid" and
+				.CONTACT_PROJECT == "demo-app" and .CONTACT_TO == null and .TEAM_ACCESS_KEY == null and
+				.ADDRESS_HEADER == "x-forwarded-for" and .XFF_DEPTH == "1" and
+				.AWS_ROLE_ARN == "arn:aws:iam::939001610192:role/mail-sender-demo-app" and
+				.DATABASE_URL.name == "demo-app-db-app" and
+				.BETTER_AUTH_SECRET == {name: "demo-app-secrets", key: "better-auth-secret"}))
+	' >/dev/null || fail "$label: check the owner, mail sender, database, sign-in secret and visitor address"
+}
+
 check_svelte_site() {
 	dir=$1
 	check_svelte "$dir"
@@ -409,7 +446,7 @@ check_manifests() {
 		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
 }
 
-for stack in go go-job dotnet svelte svelte-entries svelte-site svelte-site-form svelte-site-payments none; do
+for stack in go go-job dotnet svelte svelte-entries svelte-accounts svelte-site svelte-site-form svelte-site-payments none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
 		dir=$work/$stack-$mode/demo-app
@@ -427,6 +464,7 @@ for stack in go go-job dotnet svelte svelte-entries svelte-site svelte-site-form
 		case $stack in
 		go-job) check_go_job "$dir" ;;
 		svelte-entries) check_svelte_entries "$dir" ;;
+		svelte-accounts) check_svelte_accounts "$dir" ;;
 		svelte-site) check_svelte_site "$dir" ;;
 		svelte-site-form) check_svelte_site_form "$dir" ;;
 		svelte-site-payments) check_svelte_site_payments "$dir" ;;
@@ -532,4 +570,4 @@ fi
 grep -q 'already scaffolded' "$work/out" || fail "a second run was refused for the wrong reason"
 echo "ok: refuses a second run"
 
-echo "PASS: scaffold (17 combinations, explicit name and refusals)"
+echo "PASS: scaffold (21 combinations, explicit name and refusals)"
