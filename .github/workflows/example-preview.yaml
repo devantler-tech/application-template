@@ -1,0 +1,55 @@
+name: Example preview
+
+# Only for this example branch: prepares the photos, runs the checks and takes a picture of every page.
+on:
+  push:
+    branches: [example/eksempelby-cykler-2]
+
+permissions: {}
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm exec -- playwright install --with-deps chromium
+      - name: Prepare the photos
+        run: |
+          set -euo pipefail
+          agent='devantler-tech example website (https://devantler.tech)'
+          from=https://commons.wikimedia.org/wiki/Special:FilePath
+          curl -fsSL -A "$agent" "$from/Bicycle_wheel_truing_stand.jpg" -o /tmp/wheel.jpg
+          curl -fsSL -A "$agent" "$from/Chainoiling.jpg" -o /tmp/chain.jpg
+          time npm run photo -- /tmp/wheel.jpg vaerksted
+          mkdir -p static/nyheder && time npm run photo -- /tmp/chain.jpg goer-cyklen-klar-til-foraaret && mv static/goer-cyklen-klar-til-foraaret.webp static/nyheder/
+          time npm run share
+          file static/*.jpg static/*.webp static/nyheder/*
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:browser
+      - run: time npm run look
+        if: always()
+        shell: bash
+      - name: Print the pictures
+        if: always()
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          mkdir shots
+          montage look/phone*.png -tile 7x -geometry 230x+6+6 -gravity north -quality 70 shots/phone.jpg
+          cp static/*.jpg static/*.webp static/nyheder/*.webp shots/
+          cd shots
+          for file in *.jpg *.webp; do
+            echo "FILE $file"
+            base64 -w 4000 "$file" | sed 's/^/DATA /'
+          done
+          echo FILE end

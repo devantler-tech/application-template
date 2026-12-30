@@ -91,3 +91,8 @@ scripts/scaffold.test.sh
 # this list excludes, a tenant adds the line `!<entry>` (for example
 # `!.github/CODEOWNERS`) to its own copy, and that one entry is not added.
 .templatesyncignore
+
+# --- Not a platform tenant (scaffolded without --tenancy) ---
+# Remove these lines, and copy the files back from the template, to become one.
+.github/workflows/cd.yaml
+renovate.json

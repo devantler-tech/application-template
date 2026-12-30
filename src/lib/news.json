@@ -1,0 +1,33 @@
+[
+  {
+    "id": "goer-cyklen-klar-til-foraaret",
+    "date": "2026-03-02",
+    "picture": "/nyheder/goer-cyklen-klar-til-foraaret.webp",
+    "texts": {
+      "da": {
+        "title": "Gør cyklen klar til foråret",
+        "text": "Salt og fugt slider på kæden om vinteren. Vask cyklen, tør kæden af, og giv den olie, før du kører de første lange ture.\n\nEr du i tvivl om bremserne, så kom forbi. Vi ser på dem, mens du venter.",
+        "picture": "Nærbillede af en cykelkæde, der bliver smurt."
+      },
+      "en": {
+        "title": "Get your bike ready for spring",
+        "text": "Salt and damp wear down the chain in winter. Wash the bike, wipe the chain dry and oil it before your first long rides.\n\nNot sure about the brakes? Drop in, and we'll check them while you wait.",
+        "picture": "Close-up of a bicycle chain being oiled."
+      }
+    }
+  },
+  {
+    "id": "lukket-i-paasken",
+    "date": "2026-03-23",
+    "texts": {
+      "da": {
+        "title": "Vi holder lukket i påsken",
+        "text": "Værkstedet er lukket fra skærtorsdag til og med 2. påskedag. Cykler, der er klar inden da, kan hentes onsdag til kl. 17."
+      },
+      "en": {
+        "title": "We're closed over Easter",
+        "text": "The workshop is closed from Maundy Thursday to Easter Monday. Bikes that are ready before then can be picked up until 17:00 on Wednesday."
+      }
+    }
+  }
+]
