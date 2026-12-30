@@ -1,5 +1,6 @@
 // Serves the finished pages and the contact page with the same security headers. Nothing about a visitor is written down.
 import { createServer } from 'node:http';
+import redirects from './build/redirects.json' with { type: 'json' };
 import { handler } from './build/handler.js';
 
 const headers = {
@@ -15,6 +16,8 @@ const headers = {
 
 const server = createServer((request, response) => {
 	for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
+	const to = redirects[request.url];
+	if (to) return response.writeHead(301, { location: to }).end();
 	handler(request, response);
 });
 

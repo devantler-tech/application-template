@@ -10,3 +10,5 @@ playwright-report
 scripts
 test-results
 *.md
+move/*
+!move/redirects.json

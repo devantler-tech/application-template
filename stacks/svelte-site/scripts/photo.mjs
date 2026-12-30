@@ -12,11 +12,12 @@ function photoType(bytes) {
 	throw new Error('Choose a JPEG, PNG or WebP photo.');
 }
 
-async function encodePhoto(bytes, type) {
+export async function encodePhoto(bytes, page) {
+	const type = photoType(bytes);
 	const { chromium } = await import('@playwright/test');
-	const browser = await chromium.launch();
+	const browser = page ? undefined : await chromium.launch();
 	try {
-		const page = await browser.newPage({ offline: true });
+		page ??= await browser.newPage({ offline: true });
 		return await page.evaluate(async ({ base64, type, maximumBytes, maximumEdge }) => {
 			const binary = atob(base64);
 			const bytes = new Uint8Array(binary.length);
@@ -50,7 +51,7 @@ async function encodePhoto(bytes, type) {
 			throw new Error(`The photo could not fit in ${maximumBytes} bytes.`);
 		}, { base64: bytes.toString('base64'), type, maximumBytes, maximumEdge });
 	} finally {
-		await browser.close();
+		await browser?.close();
 	}
 }
 
@@ -90,7 +91,7 @@ async function main(args) {
 	if (existing) throw new Error(`${address} already exists. Choose another name.`);
 
 	const input = await readFile(file);
-	const { width, height, bytes } = await encodePhoto(input, photoType(input));
+	const { width, height, bytes } = await encodePhoto(input);
 	const webp = Buffer.from(bytes);
 	try {
 		await publishPhoto(folder, destination, webp);

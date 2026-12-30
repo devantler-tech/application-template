@@ -191,7 +191,7 @@ copy_stack_files() (
 		case $file in
 		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | \
 			*/bin/* | */obj/* | */TestResults/* | */node_modules/* | */.svelte-kit/* | ./build/* | \
-			./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
+			./move/* | ./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
 			continue
 			;;
 		esac
@@ -249,7 +249,7 @@ s/^	front: {/	shop,\\
 s/{ front: Front,/{ shop: Shop, front: Front,/" 'src/routes/[...path]/+page.svelte'
 		substitute "s/^\/\/ The contact page.*/\/\/ Both forms answer on the server./; s/id !== 'contact'/id !== 'contact' \\&\\& id !== 'shop'/" 'src/routes/[...path]/+page.ts'
 		cp 'src/routes/[...path=contact]/+page.svelte' 'src/routes/[...path=shop]/+page.svelte'
-		substitute 's/"build": "vite build"/"build": "node check-shop.mjs \&\& vite build"/; s/PORT=4173 /STRIPE_KEY=rk_test_local STRIPE_WEBHOOK_SECRET=whsec_local PORT=4173 /' package.json
+		substitute 's/"build": "vite build/"build": "node check-shop.mjs \&\& vite build/; s/PORT=4173 /STRIPE_KEY=rk_test_local STRIPE_WEBHOOK_SECRET=whsec_local PORT=4173 /' package.json
 		printf '\n.env\n.env.*\n' >>.dockerignore
 	fi
 
