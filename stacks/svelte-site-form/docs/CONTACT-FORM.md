@@ -3,8 +3,16 @@
 The form sends messages to one mailbox. It works without scripts in every language on the site.
 Edit labels and replies in `src/lib/text/<language>/contact.json`. If sending fails, visitors see why and keep their text.
 
-The mail goes out through Amazon SES from `<project>@send.devantler.tech`. There is no password to store or
+On our platform the mail goes out through Amazon SES from `<project>@send.devantler.tech`. There is no password to store or
 renew, and the customer's DNS stays as it is.
+
+## With another host
+
+Scaffold without `--tenancy`. There is no `deploy/` or Dockerfile in that copy. Follow the
+[Node instructions](PUT-ONLINE.md#for-a-technical-person). Set `ORIGIN` and `CONTACT_TO` at the host.
+Replace the platform sender in `src/lib/server/mail.ts` with the host's mail service. Keep the checks
+in `src/lib/server/contact.ts` and restrict delivery to the agreed mailbox. Update the privacy page.
+Send from the finished site and check the mailbox. The browser test uses a stand-in.
 
 ## Set it up
 
