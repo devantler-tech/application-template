@@ -1,13 +1,5 @@
-import {
-	DATABASE_URL,
-	ENTRY_RETENTION_DAYS,
-	PGDATABASE,
-	PGHOST,
-	PGPASSWORD,
-	PGPORT,
-	PGUSER
-} from '$app/env/private';
-import { Pool } from 'pg';
+import { ENTRY_RETENTION_DAYS } from '$app/env/private';
+import { database, transaction } from './database.js';
 
 type Entry = { submission_id: string; name: string; email: string; created_at: Date };
 
@@ -28,26 +20,6 @@ const migrations = [{
 	`
 }];
 
-let connection: Pool | undefined;
-
-export function database() {
-	if (!DATABASE_URL && !PGDATABASE) {
-		throw new Error('Set DATABASE_URL or the PostgreSQL connection settings before starting the app');
-	}
-	if (!connection) {
-		const parameters = DATABASE_URL ? { connectionString: DATABASE_URL } : {
-			host: PGHOST,
-			port: PGPORT ? Number(PGPORT) : undefined,
-			user: PGUSER,
-			database: PGDATABASE,
-			password: PGPASSWORD
-		};
-		connection = new Pool({ ...parameters, max: 5 });
-		connection.on('error', () => console.error('An idle registration database connection closed'));
-	}
-	return connection;
-}
-
 function retentionDays() {
 	const days = Number(ENTRY_RETENTION_DAYS ?? 90);
 	if (!Number.isSafeInteger(days) || days < 1 || days > 3650) {
@@ -57,9 +29,7 @@ function retentionDays() {
 }
 
 export async function migrate() {
-	const client = await database().connect();
-	try {
-		await client.query('BEGIN');
+	await transaction(async (client) => {
 		await client.query("SELECT pg_advisory_xact_lock(hashtext('registration_migrations'))");
 		await client.query('CREATE TABLE IF NOT EXISTS registration_migrations (version integer PRIMARY KEY)');
 		const { rows } = await client.query<{ version: number }>('SELECT version FROM registration_migrations');
@@ -69,13 +39,7 @@ export async function migrate() {
 			await client.query(migration.sql);
 			await client.query('INSERT INTO registration_migrations VALUES ($1)', [migration.version]);
 		}
-		await client.query('COMMIT');
-	} catch (error) {
-		await client.query('ROLLBACK');
-		throw error;
-	} finally {
-		client.release();
-	}
+	});
 }
 
 export async function insertEntry(submission: string, name: string, email: string) {

@@ -1,7 +1,7 @@
 import { TEAM_ACCESS_KEY } from '$app/env/private';
 import { error, redirect, type Cookies } from '@sveltejs/kit';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { database } from './store.js';
+import { database } from './database.js';
 
 const cookie = 'team_session';
 const sessionSeconds = 8 * 60 * 60;

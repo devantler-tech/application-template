@@ -94,6 +94,7 @@ updates:
     directories: # npm-template-directories
       - /stacks/svelte # template
       - /stacks/svelte-entries # template
+      - /stacks/svelte-accounts # template
       - /stacks/svelte-site # template
       - /stacks/svelte-site-form # template
     schedule:
