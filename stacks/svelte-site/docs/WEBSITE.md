@@ -12,6 +12,8 @@ npm ci
 npm run dev
 ```
 
+Already have a website? [Move its text, photos and old addresses](MOVE.md) with `npm run move`.
+
 ## What to replace first
 
 1. **The company and the address of the site:** `src/lib/site.ts`. It also holds the title, the

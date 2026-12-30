@@ -190,7 +190,7 @@ copy_stack_files() (
 		case $file in
 		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | \
 			*/bin/* | */obj/* | */TestResults/* | */node_modules/* | */.svelte-kit/* | ./build/* | \
-			./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
+			./move/* | ./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
 			continue
 			;;
 		esac

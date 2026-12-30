@@ -148,6 +148,19 @@ jobs:
       - name: 🧱 Render manifests
         working-directory: ${{ env.APP }}
         run: kubectl kustomize deploy/ >/dev/null
+      - name: Give both website images the same old addresses
+        if: startsWith(matrix.stack, 'svelte-site')
+        working-directory: ${{ env.APP }}
+        run: |
+          mkdir move
+          cat >move/redirects.json <<'JSON'
+          [
+            { "from": "/old.html", "to": "/kontakt/" },
+            { "from": "/f%C3%B8r/", "to": "/" },
+            { "from": "/page?id=2", "to": "/privatliv/" }
+          ]
+          JSON
+          git check-ignore move/redirects.json
       - name: 🐳 Build image
         # A manifests-only tenant has no image to build or serve.
         if: matrix.stack != 'manifests'
@@ -240,6 +253,30 @@ jobs:
             }
             docker rm --force demo-app
           done
+      - name: Move a local website and check that unfinished redirects stop a release
+        if: startsWith(matrix.stack, 'svelte-site')
+        working-directory: ${{ env.APP }}
+        run: |
+          set -eu
+          node --test scripts/read-site.test.mjs scripts/move.test.mjs
+          npm run build
+          npm run test:browser -- redirects.spec.ts
+          # The last address has a real destination, but no redirect in the build.
+          cat >move/redirects.json <<'JSON'
+          [
+            { "from": "/empty", "to": "" },
+            { "from": "/dead", "to": "/missing/" },
+            { "from": "/forgotten", "to": "/kontakt/" }
+          ]
+          JSON
+          if npm run test:browser -- redirects.spec.ts >"${RUNNER_TEMP}/redirects.log" 2>&1; then
+            echo "::error::the unfinished list passed"
+            exit 1
+          fi
+          for error in 'Choose a destination for /empty' '/dead leads to a missing page' 'No permanent redirect from /forgotten'; do
+            grep -F "${error}" "${RUNNER_TEMP}/redirects.log" || { cat "${RUNNER_TEMP}/redirects.log"; exit 1; }
+          done
+          rm move/redirects.json
       # The starter has no posts and no opening hours, so both need some of their own to be tested.
       - name: 📰 Test the news section and the opening hours
         if: startsWith(matrix.stack, 'svelte-site')
