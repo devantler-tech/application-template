@@ -127,7 +127,7 @@ check_common() {
 		[ "$(yq eval -r '.ignore[]' "$dir/.jscpd.json")" = "$copy_paste_ignores" ] ||
 		fail "$label: .jscpd.json is missing or may leave workflows out of the copy-paste check"
 	# Go is linted by the shared Go validator; every other stack calls the shared lint job.
-	if [ "$stack" = go ] || [ "$stack" = go-job ]; then
+	if [ "$stack" = go ] || [ "$stack" = go-job ] || [ "$stack" = go-job-economic ]; then
 		yq eval -e '.jobs | has("lint") | not' "$dir/.github/workflows/ci.yaml" >/dev/null ||
 			fail "$label: a Go application lints twice"
 	else
@@ -152,12 +152,14 @@ check_tenancy() {
 	# shellcheck disable=SC2016
 	grep -Fq 'build the tenant image and render `deploy/` before merge' "$dir/AGENTS.md" ||
 		fail "$label: AGENTS.md lost the delivery-input invariant"
-	if [ "$stack" = go-job ]; then
+	if [ "$stack" = go-job ] || [ "$stack" = go-job-economic ]; then
 		rendered="$work/job-rendered.yaml"
 		kubectl kustomize "$dir/deploy" >"$rendered"
 		yq eval-all -o=json '[.]' "$rendered" >"$work/job-rendered.json"
 		jq -e 'length == 1 and .[0].kind == "CronJob"' "$work/job-rendered.json" >/dev/null ||
 			fail "$label: expected exactly one CronJob"
+		jq -e '.[0].spec.concurrencyPolicy == "Forbid"' "$work/job-rendered.json" >/dev/null ||
+			fail "$label: the CronJob must forbid overlapping runs"
 		jq -e '
 			.[0] | .metadata.name == "demo-app" and
 			(.spec.jobTemplate.spec.template.spec.containers[0] | .name == "demo-app" and
@@ -191,7 +193,7 @@ check_plain() {
 			fail "$label: .templatesyncignore does not keep the removed $path out"
 	done
 	expected=stack,lint,ci-required-checks
-	case $stack in go | go-job) expected=stack,ci-required-checks ;; esac
+	case $stack in go | go-job | go-job-economic) expected=stack,ci-required-checks ;; esac
 	[ "$(yq eval '.jobs | keys | join(",")' "$dir/.github/workflows/ci.yaml")" = "$expected" ] ||
 		fail "$label: ci.yaml should hold only $expected"
 	yq eval -e '[.updates[] | select(."package-ecosystem" == "docker")] | length == 0' \
@@ -231,6 +233,14 @@ check_go_job() {
 	for path in main.go main_test.go docs/SCHEDULED-JOBS.md; do
 		[ -f "$dir/$path" ] || fail "$label: $path is missing"
 	done
+	if [ "$stack" = go-job-economic ]; then
+		for path in shop.go economic.go invoice.go fake.go; do
+			[ -f "$dir/$path" ] || fail "$label: $path is missing"
+		done
+		grep -q 'e-conomic' "$dir/docs/SCHEDULED-JOBS.md" || fail "$label: wrong job guide"
+	elif grep -q 'e-conomic' "$dir"/*.go "$dir/docs/SCHEDULED-JOBS.md" "$dir/AGENTS.md"; then
+		fail "$label: the plain job includes e-conomic"
+	fi
 }
 
 check_dotnet() {
@@ -446,7 +456,7 @@ check_manifests() {
 		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
 }
 
-for stack in go go-job dotnet svelte svelte-entries svelte-accounts svelte-site svelte-site-form svelte-site-payments none; do
+for stack in go go-job go-job-economic dotnet svelte svelte-entries svelte-accounts svelte-site svelte-site-form svelte-site-payments none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
 		dir=$work/$stack-$mode/demo-app
@@ -462,7 +472,7 @@ for stack in go go-job dotnet svelte svelte-entries svelte-accounts svelte-site 
 		fi
 		check_common "$dir"
 		case $stack in
-		go-job) check_go_job "$dir" ;;
+		go-job | go-job-economic) check_go_job "$dir" ;;
 		svelte-entries) check_svelte_entries "$dir" ;;
 		svelte-accounts) check_svelte_accounts "$dir" ;;
 		svelte-site) check_svelte_site "$dir" ;;
@@ -547,6 +557,7 @@ long_name=$(printf 'a%.0s' $(seq 64))
 refuse 'a name longer than 63 characters' "'$long_name' is not a valid DNS-1123 label" go --tenancy "$long_name"
 long_job_name=$(printf 'a%.0s' $(seq 53))
 refuse 'a CronJob name longer than 52 characters' "'$long_job_name' is too long for a CronJob" go-job --tenancy "$long_job_name"
+refuse 'an e-conomic CronJob name longer than 52 characters' "'$long_job_name' is too long for a CronJob" go-job-economic --tenancy "$long_job_name"
 refuse 'a name of two lines' 'is not a valid DNS-1123 label' go 'demo
 app'
 refuse 'a name ending in a newline' 'is not a valid DNS-1123 label' go 'demo-app
@@ -570,4 +581,4 @@ fi
 grep -q 'already scaffolded' "$work/out" || fail "a second run was refused for the wrong reason"
 echo "ok: refuses a second run"
 
-echo "PASS: scaffold (21 combinations, explicit name and refusals)"
+echo "PASS: scaffold (23 combinations, explicit name and refusals)"

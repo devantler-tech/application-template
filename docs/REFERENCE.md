@@ -6,7 +6,7 @@ the template locally.
 
 ## What the scaffold changes
 
-`scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-accounts|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]` runs once in a repository created from
+`scripts/scaffold.sh <go|go-job|go-job-economic|dotnet|svelte|svelte-entries|svelte-accounts|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]` runs once in a repository created from
 this template. `name` defaults to the checkout's directory name and must be a DNS-1123 label equal
 to the repository name.
 
@@ -20,6 +20,9 @@ to the repository name.
   Dockerfile, for a stack you bring yourself; without `--tenancy` you add your own build files.
   Every stack except Go keeps the `lint` job, which calls the shared MegaLinter workflow; a Go
   application drops it because the shared Go validator already runs MegaLinter.
+- **Scheduled jobs.** `go-job` and `go-job-economic` use the Go validator. With
+  `--tenancy` they share a Dockerfile and a CronJob. Its name can have at most 52
+  characters. Only `go-job-economic` includes the shop and draft invoice code.
 - **Accounts.** `svelte-accounts` shares the registration starter's layout, PostgreSQL connection,
   Compose file and screen sizes. It uses the contact form's mail sender and test mailbox.
   A tenant keeps PostgreSQL and adds the mail identity and an OpenBao secret. Follow
@@ -116,7 +119,7 @@ never re-synced, so a tenant still carrying these from an older sync can delete 
 |---|---|
 | `stacks/` | The Go and .NET stack sources the scaffold copies once; the copies are then yours |
 | `scripts/scaffold.sh` (+ its test) | One-shot stack and tenancy scaffold; its test scaffolds every combination and checks what each leaves |
-| `.github/workflows/validate-stacks.yaml` | Scaffolds each stack as a tenant, then builds, tests, lints, renders `deploy/`, builds the image and checks it serves `GET /` under the restricted container settings |
+| `.github/workflows/validate-stacks.yaml` | Scaffolds each stack as a tenant, then builds, tests, lints, renders `deploy/`, builds the image and checks `GET /` or runs the job under the restricted container settings |
 | `.github/workflows/validate-scaffold.yaml` | Renders `deploy/`, schema-validates every resource, applies the live Platform/shared Kyverno policies, and exercises a pinned Kubernetes API. The live checks prove the template signs its own releases in the frame Platform verifies; Platform pulls the public tenant artifact without a credential through a cosign-verifying OCI source; and Flux consumes that source while impersonating and targeting the managed `restricted` namespace for both KRO and manual registrations. They then prove the Deployment passes Pod Security `restricted`, the tenant identity can reconcile every rendered kind, and cluster-scoped or interactive privileges remain denied. It gates template PRs, re-validates `main` after every merge, and rechecks upstream drift every day at 06:17 UTC (or on manual dispatch), keeping one tracking issue open while that scheduled check fails on `main`; structural mutation tests keep every layer fail-closed. The workflow no-ops in tenants and is scaffold-time only |
 | `scripts/rename-placeholders.sh` (+ its test) | One-shot rename of the placeholder app to your tenant name |
 | `scripts/agent-instructions.test.sh` | Fails closed if the one-time agent scaffold loses its ownership, dependency-bot, external-code, exact-head review, pinned-merge, or user-path evaluation boundaries, or regains a retired rule |
