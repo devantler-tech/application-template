@@ -1,12 +1,15 @@
-// Replaces news.json with the posts from an address, when every one of them can be shown:
+// Replaces news.json with the posts from an address, and the week in hours.json with the opening hours there, when all
+// of them can be shown:
 //   npm run news -- https://example.com/news
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hours as shownHours, hoursProblems, type Hours } from './hours.ts';
 import { languages, posts as shownPosts, type Post } from './site.ts';
 
 const newsFile = fileURLToPath(new URL('news.json', import.meta.url));
+const hoursFile = fileURLToPath(new URL('hours.json', import.meta.url));
 const pictureFolder = fileURLToPath(new URL('../../static/nyheder/', import.meta.url));
 // The name ends with the first 12 characters of the picture's SHA-256, so a picture with the same name is the same picture.
 const fetchedPicture = /^[a-z0-9-]{1,200}-[0-9a-f]{12}\.jpg$/;
@@ -22,6 +25,13 @@ const isText = (value: unknown, limit: number): value is string => typeof value 
 const isTime = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(value);
 const isDay = (value: unknown): value is string =>
 	typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+
+/** The address of something that lies beside the posts. */
+function below(address: string, name: string): URL {
+	const place = new URL(address);
+	place.pathname = `${place.pathname.replace(/\/+$/, '')}/${name}`;
+	return place;
+}
 
 /** Reads a fetched list, and keeps only what a post has. One wrong post refuses the whole list. */
 export function readPosts(list: unknown): Post[] {
@@ -59,15 +69,33 @@ export async function fetchPosts(address: string, shown: Post[]): Promise<Post[]
 	return readPosts(JSON.parse(body));
 }
 
+/** Fetches the opening hours of the week. Days with other hours are the site's own, and so is the week until there is one at the address. */
+export async function fetchHours(address: string, shown: Hours): Promise<Hours> {
+	const answer = await fetch(below(address, 'hours'), { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+	if (answer.status === 404) return shown;
+	if (!answer.ok) throw new Error(`the opening hours answered ${answer.status}`);
+	const given: unknown = await answer.json();
+	if (!isRecord(given) || !Array.isArray(given.week)) throw new Error('the opening hours have no week');
+	if (given.week.length === 0) return shown;
+	const week = given.week.map((periods: unknown) => {
+		if (!Array.isArray(periods)) throw new Error('a day of the opening hours is not a list');
+		return periods.map((period: unknown) => {
+			if (!isRecord(period) || !isText(period.start, 5) || !isText(period.end, 5)) throw new Error('the opening hours have a period without a start and an end');
+			return { start: period.start, end: period.end };
+		});
+	});
+	const problems = hoursProblems({ week, days: [] });
+	if (problems.length > 0) throw new Error(`the opening hours are wrong: ${problems.join(', ')}`);
+	return { ...shown, week };
+}
+
 /** Fetches the pictures that are not in the folder yet, and then removes the fetched ones that no post has any more. */
 export async function fetchPictures(address: string, posts: Post[], folder: string): Promise<void> {
 	const wanted = new Set(posts.flatMap(({ picture }) => (picture ? [picture.slice('/nyheder/'.length)] : [])));
 	const fetched = new Map<string, Buffer>();
 	for (const name of wanted) {
 		if (existsSync(join(folder, name))) continue;
-		const place = new URL(address);
-		place.pathname = `${place.pathname.replace(/\/+$/, '')}/${name}`;
-		const answer = await fetch(place, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+		const answer = await fetch(below(address, name), { redirect: 'error', signal: AbortSignal.timeout(30_000) });
 		if (!answer.ok) throw new Error(`the picture ${name} answered ${answer.status}`);
 		const picture = Buffer.from(await answer.arrayBuffer());
 		if (picture.length > maximumPicture || !picture.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
@@ -86,7 +114,10 @@ export async function fetchPictures(address: string, posts: Post[], folder: stri
 if (import.meta.main) {
 	const address = process.argv[2] ?? '';
 	const posts = await fetchPosts(address, shownPosts);
+	const hours = await fetchHours(address, shownHours);
 	await fetchPictures(address, posts, pictureFolder);
 	writeFileSync(newsFile, JSON.stringify(posts, null, '\t') + '\n');
+	// The file keeps the look its author gave it until the hours are others.
+	if (JSON.stringify(hours) !== JSON.stringify(shownHours)) writeFileSync(hoursFile, JSON.stringify(hours, null, '\t') + '\n');
 	console.log(`news.json has ${posts.length} posts`);
 }
