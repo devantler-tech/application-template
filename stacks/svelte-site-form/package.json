@@ -28,8 +28,8 @@
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "3.1197.0",
-    "@sveltejs/adapter-node": "6.0.7",
-    "nodemailer": "10.6.10"
+    "@sveltejs/adapter-node": "6.0.8",
+    "nodemailer": "11.1.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
