@@ -33,15 +33,15 @@ A day that has passed is left out the next time the site is built. Until then it
 
 ## Fetch the hours from an address
 
-The week can also come from the system where the customer writes the news, such as our customer portal. The command and
+The hours can also come from the system where the customer writes the news, such as our customer portal. The command and
 the workflow that [fetch the news](NEWS.md#fetch-the-posts-from-an-address) ask the same address with `/hours` after it,
-and replace `week` with the one they get:
+and replace the hours with the ones they get:
 
 ```json
-{ "week": [[{ "start": "09:00", "end": "17:30" }], [], [], [], [], [], []] }
+{ "week": [[{ "start": "09:00", "end": "17:30" }], [], [], [], [], [], []], "days": [] }
 ```
 
-- **`days` stays as it is.** Write days with other hours in the file.
+- **Without `days` in the answer,** the days in the file stay. The customer has not used them there yet.
 - **Without a week at the address,** the hours in the file stay. That is when the address answers 404, or `week` is empty.
 - **When something is wrong with the hours,** the command fails and nothing changes, not even the news.
 

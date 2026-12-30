@@ -98,6 +98,15 @@ describe('the opening hours', () => {
 		expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://example.com/news/hours?key=1');
 	});
 
+	it('replace the other days too, once the address has them', async () => {
+		const [day] = own.days;
+		const other = { date: '2027-06-05', periods: [{ start: '09:00', end: '12:00' }], texts: { da: 'Grundlovsdag', en: 'Constitution Day' } };
+		answerWith(JSON.stringify({ week, days: [day, { ...other, texts: { ...other.texts, de: 'Verfassungstag' } }] }));
+		await expect(fetchHours('https://example.com/news', own)).resolves.toEqual({ week, days: [day, other] });
+		answerWith(JSON.stringify({ week, days: [] }));
+		await expect(fetchHours('https://example.com/news', own)).resolves.toEqual({ week, days: [] });
+	});
+
 	it.each([
 		['the address has none', 'not found', 404],
 		['nobody has written a week yet', '{"week":[]}', 200]
@@ -112,7 +121,10 @@ describe('the opening hours', () => {
 		['six days', JSON.stringify({ week: week.slice(1) }), 200, 'all seven days'],
 		['a day that is not a list', JSON.stringify({ week: [null, ...week.slice(1)] }), 200, 'not a list'],
 		['a period without an end', JSON.stringify({ week: [[{ start: '09:00' }], ...week.slice(1)] }), 200, 'without a start and an end'],
-		['an end before its start', JSON.stringify({ week: [[{ start: '12:00', end: '09:00' }], ...week.slice(1)] }), 200, 'not before']
+		['an end before its start', JSON.stringify({ week: [[{ start: '12:00', end: '09:00' }], ...week.slice(1)] }), 200, 'not before'],
+		['other days that are not a list', JSON.stringify({ week, days: {} }), 200, 'not a list'],
+		['another day without a date', JSON.stringify({ week, days: [{ periods: [] }] }), 200, 'no date'],
+		['another day without a reason', JSON.stringify({ week, days: [{ ...own.days[0], texts: { da: 'Juleaften' } }] }), 200, 'say why']
 	])('are refused with %s', async (_, body, status, problem) => {
 		answerWith(body, status);
 		await expect(fetchHours('https://example.com/news', own)).rejects.toThrow(problem);
