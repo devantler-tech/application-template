@@ -1,4 +1,4 @@
-import { absolute, draft, searchable } from '#lib/site.js';
+import { absolute, draft, searchable } from '#lib/site.ts';
 
 export const prerender = true;
 
