@@ -68,9 +68,9 @@ scripts/scaffold.sh svelte-site-form --tenancy <name of the site>
 ```
 
 1. Copy these over the site's own: `Dockerfile`, `server.js`, `vite.config.ts`, `src/env.ts`, `src/params.ts`,
-   `src/lib/server/`, `src/routes/`, `src/lib/pages/Contact.svelte`, `e2e/` and this page.
+   `src/lib/server/`, `src/routes/`, `src/lib/pages/Contact.svelte`, `src/lib/redirects.ts`, `e2e/` and this page.
 2. Delete `nginx.conf`. A header the site has changed there must be moved to `server.js`.
-3. Copy `dependencies`, the packages the site doesn't have, and the `start` and `serve:test` scripts from
+3. Copy `dependencies`, the packages the site doesn't have, and the `build`, `start` and `serve:test` scripts from
    `package.json`. Use `serve:test` as the command in `playwright.config.ts`. Then run
    `npm uninstall @sveltejs/adapter-static`.
 4. Copy `deploy/serviceaccount.yaml` and `deploy/contact-form-patch.yaml`, and list them in
