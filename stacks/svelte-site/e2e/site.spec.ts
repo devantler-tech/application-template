@@ -3,13 +3,21 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { words } from '../src/lib/text';
 import { comingDays, hours, structuredHours, today } from '../src/lib/hours';
-import { absolute, company, draft, languages, pages, searchable, shareImage, sitePages } from '../src/lib/site';
+import { absolute, company, draft, languages, pages, searchable, shareImage, sitePages, visitorStatistics } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
 const placeholder = /pladsholder|placeholder|example\.(com|net|org|invalid)/i;
 const locales: Record<string, string> = { da: 'da_DK', en: 'en_GB' };
 const image = Boolean(process.env.SITE_BASE_URL);
+const collector = visitorStatistics ? new URL(visitorStatistics.origin).origin : undefined;
+
+if (collector) {
+	test.beforeEach(async ({ page }) => {
+		// Record a request if one is made, and keep it inside the browser test.
+		await page.route(`${collector}/**`, (route) => route.abort());
+	});
+}
 
 for (const { texts } of sitePages) {
 	for (const language of languages) {
@@ -18,6 +26,9 @@ for (const { texts } of sitePages) {
 		test.describe(path, () => {
 			test('works for everyone', async ({ page }) => {
 				await page.goto(path);
+				if (collector) {
+					await expect(page.locator('[data-statistics-panel]')).toBeVisible();
+				}
 				const { violations } = await new AxeBuilder({ page }).analyze();
 				expect(violations.map((violation) => ({ rule: violation.id, elements: violation.nodes.map((node) => node.html) }))).toEqual([]);
 				const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -78,6 +89,13 @@ for (const { texts } of sitePages) {
 					bytes += event.encodedDataLength;
 				});
 				await page.goto(path, { waitUntil: 'networkidle' });
+				if (collector) {
+					await expect(page.locator('[data-statistics-panel]')).toBeVisible();
+					expect(
+						addresses.filter((address) => new URL(address).origin === collector),
+						'the collector received a request before the visitor answered'
+					).toEqual([]);
+				}
 				const largestPaint = await page.evaluate(
 					() =>
 						new Promise<number>((resolve) => {

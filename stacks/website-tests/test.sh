@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
 # Validate Stacks has already built the plain scaffold and the tenant image.
+# cspell:words dage mktemp
 set -eu
 fixture=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$1"
@@ -9,6 +10,26 @@ if [ ! -f src/lib/shop.ts ]; then
 	sed -i 's/^export const draft: boolean = true;$/export const draft: boolean = false;/;
 		s/pladsholder/bageri/g; s/Pladsholder/Bageri/g; s/Placeholder/Bakery/g; s/example\.invalid/bageri.test/g' \
 		src/lib/site.ts src/lib/text/*/*.json
+fi
+if [ ! -f server.js ]; then
+	(
+		site=src/lib/site.ts
+		before=$(mktemp "$site.XXXXXX")
+		cp -p "$site" "$before"
+		trap 'mv "$before" "$site"' EXIT
+		statistics="{ origin: 'https://stats.example.test', websiteId: '44ec3110-26c2-4977-bdfd-a77c5d97487a',"
+		statistics="$statistics operator: 'Corner Bakery', retention: { en: '30 days', da: '30 dage' } }"
+		sed -i "s~^} | undefined = undefined;\$~} | undefined = $statistics;~" "$site"
+		npm run build
+		for page in build/index.html build/en/index.html; do
+			grep -qF 'data-statistics-panel' "$page" || {
+				printf 'No visitor statistics panel in %s\n' "$page" >&2
+				exit 1
+			}
+		done
+		unset SITE_BASE_URL
+		npm run test:browser -- e2e/site.spec.ts --grep 'works for everyone|is light, fast and keeps to this site'
+	)
 fi
 mkdir -p static/nyheder move
 cp static/bageri.png static/nyheder/bread.png
