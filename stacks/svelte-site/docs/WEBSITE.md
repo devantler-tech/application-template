@@ -11,8 +11,11 @@ You need the Node version in `.node-version`.
 
 ```sh
 npm ci
+npm exec -- playwright install chromium
 npm run dev
 ```
+
+The browser is also used to prepare photos and the sharing picture.
 
 Already have a website? [Move its text, photos and old addresses](MOVE.md) with `npm run move`.
 
@@ -33,7 +36,7 @@ Already have a website? [Move its text, photos and old addresses](MOVE.md) with 
 A finished site that search engines should leave out, such as an example, also sets `searchable` to `false`
 there. Its pages then ask not to be shown in search results.
 
-Once the site is live, use `npm run register` to [register it with Google and Bing](REGISTER.md).
+If search registration was ordered, [register the site with Google and Bing](REGISTER.md) once it is live.
 
 ## Add a phone number or booking page
 
@@ -91,7 +94,6 @@ language folder and write the page in `src/lib/pages/`. Add it to `contents` in
 ## Look at every page
 
 ```sh
-npm exec -- playwright install chromium
 npm run look
 ```
 
@@ -101,18 +103,20 @@ part of the website, and Git leaves them out.
 
 ## Hand it over
 
-A customer who takes care of the hosting gets one zip file with the finished website and its code. Set
-`siteUrl` to the customer's own address first.
+For outside hosting, set `siteUrl` to the customer's address and `draft` to `false`. Run the
+[checks](#what-ci-checks) and commit the finished site. In a throwaway copy without Git, run `git init`
+before the first commit. Check that `git status --short` is empty. The zip takes its source from
+the last commit and its build from disk. Start with no old `website.zip`.
 
 ```sh
-npm run build && npm run test:browser
-cp build/404/index.html build/404.html
+if [ ! -f server.js ]; then cp build/404/index.html build/404.html; fi
 git archive --output website.zip HEAD && zip -qr website.zip build
 ```
 
-Send it together with the text of [Put the website online](PUT-ONLINE.md), which is for somebody who has never
-seen the code. A site with a contact form can't be handed over as files alone, so use `svelte-site` for a
-customer who wants to host it.
+Unpack the zip in an empty folder. Check the content, code, build and [guide for the customer](PUT-ONLINE.md).
+Only the static site needs the extra 404 file and works by uploading the build alone. With a form or payments,
+check that `npm ci && npm run build` works from the zip. Arrange Node hosting and a mail sender with the new
+host as described in `docs/CONTACT-FORM.md`. Check any payments too. Send the zip with the guide.
 
 ## What CI checks
 
@@ -122,9 +126,13 @@ customer who wants to host it.
 | `npm test` | Two pages share an address or a title, or a text is too long for a search result. Also when a post or the opening hours can't be right | `src/lib/site.test.ts` |
 | `npm run test:browser` | A page breaks an accessibility rule, scrolls sideways, loads more than 300 kB or 15 files, shows its main content later than 2.5 seconds on a slow phone, sets a cookie or uses an outside service. Also when a page has no title, text or picture for sharing, or the picture has the wrong size | `limits` in `e2e/site.spec.ts` |
 
-Run the browser tests on your own machine with `npm exec -- playwright install chromium`, then
-`npm run build` and `npm run test:browser`. Links to other websites are not checked, because their
-errors would stop your release.
+After [installing the browser](#see-it), stop the preview and run these checks.
+
+```sh
+npm run lint && npm run check && npm test && npm run build && npm run test:browser
+```
+
+Links to other websites are not checked, because their errors would stop your release.
 
 ## Later changes
 
