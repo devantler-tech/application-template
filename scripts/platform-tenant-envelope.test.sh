@@ -35,10 +35,23 @@ not_preview="schema.metadata.name != schema.spec.name + '-dev'"
 preview_namespace_name="\${schema.metadata.name == schema.spec.name + '-dev' ? schema.metadata.name : schema.spec.name}"
 preview_kustomization_when="\${schema.spec.source.reconcileApplication && $not_preview}"
 not_preview="\${$not_preview}"
+# Platform #9129 adds the hosted domain label only when a domain is set.
+# Compare the reviewed scalar in yq so no CEL runs and no trailing data is lost.
+expected_kro_namespace_labels=$(cat <<'CEL'
+${{
+  'app.kubernetes.io/managed-by': 'kro',
+  'pod-security.kubernetes.io/enforce': 'restricted',
+  'pod-security.kubernetes.io/enforce-version': 'latest'
+}.merge(schema.spec.?hostedDomain.?domain.orValue('') == ''
+  ? {}
+  : {'platform.devantler.tech/hosted-domain': schema.spec.hostedDomain.domain})}
+CEL
+)
 # A fixed sample repository instantiates the generic Tenant's dynamic name.
 probe_repository=tenant-envelope-probe
 # shellcheck disable=SC2090
 export expected_oidc_issuer stable_semver_filter not_preview preview_namespace_name preview_kustomization_when
+export expected_kro_namespace_labels
 
 # Report the failed invariant and stop the envelope check with a nonzero status.
 fail() {
@@ -312,9 +325,13 @@ validate_platform() {
 				and ($kustomizationResource.includeWhen | tag == "!!seq")
 				and ($kustomizationResource.includeWhen | join("|")) == strenv(preview_kustomization_when))
 		)
-		and $namespace.metadata.labels."app.kubernetes.io/managed-by" == "kro"
-		and $namespace.metadata.labels."pod-security.kubernetes.io/enforce" == "restricted"
-		and $namespace.metadata.labels."pod-security.kubernetes.io/enforce-version" == "latest"
+		and ($namespace.metadata.labels | (
+			(tag == "!!map"
+				and ."app.kubernetes.io/managed-by" == "kro"
+				and ."pod-security.kubernetes.io/enforce" == "restricted"
+				and ."pod-security.kubernetes.io/enforce-version" == "latest")
+			or (tag == "!!str" and . == strenv(expected_kro_namespace_labels))
+		))
 		and $serviceAccount.kind == "ServiceAccount"
 		and $serviceAccount.metadata.name == "${schema.spec.name}"
 		and $serviceAccount.metadata.namespace == "${tenantNamespace.metadata.name}"
@@ -818,10 +835,30 @@ run_scaffold_mutation "scaffold OpenBao ServiceAccount changed" deploy/secretsto
 	'.spec.provider.vault.auth.kubernetes.serviceAccountRef.name = "another-tenant"'
 run_scaffold_mutation "scaffold OpenBao path crossed into another tenant" deploy/externalsecret.yaml \
 	'.spec.data[0].remoteRef.key = "apps/another-tenant/config"'
-run_mutation "KRO managed-by label removed" "$rgd_path" \
-	'del(.spec.resources[] | select(.id == "tenantNamespace").template.metadata.labels."app.kubernetes.io/managed-by")'
-run_mutation "KRO Pod Security level weakened" "$rgd_path" \
-	'(.spec.resources[] | select(.id == "tenantNamespace").template.metadata.labels."pod-security.kubernetes.io/enforce") = "baseline"'
+# Exercise both supported label representations regardless of the live baseline.
+namespace_labels='(.spec.resources[] | select(.id == "tenantNamespace").template.metadata.labels)'
+static_labels_fixture="$namespace_labels"' = {
+	"app.kubernetes.io/managed-by": "kro",
+	"pod-security.kubernetes.io/enforce": "restricted",
+	"pod-security.kubernetes.io/enforce-version": "latest"
+}'
+run_mutation "KRO legacy namespace labels" "$rgd_path" "$static_labels_fixture" accept
+run_mutation "KRO static managed-by label removed" "$rgd_path" \
+	"$static_labels_fixture | del($namespace_labels.\"app.kubernetes.io/managed-by\")"
+run_mutation "KRO static Pod Security level weakened" "$rgd_path" \
+	"$static_labels_fixture | $namespace_labels.\"pod-security.kubernetes.io/enforce\" = \"baseline\""
+run_mutation "KRO static Pod Security version removed" "$rgd_path" \
+	"$static_labels_fixture | del($namespace_labels.\"pod-security.kubernetes.io/enforce-version\")"
+cel_labels_fixture="$namespace_labels = strenv(expected_kro_namespace_labels)"
+run_mutation "KRO reviewed hosted domain label expression" "$rgd_path" "$cel_labels_fixture" accept
+run_mutation "KRO label expression weakens the Pod Security level" "$rgd_path" \
+	"$cel_labels_fixture | $namespace_labels"' |= sub("restricted"; "baseline")'
+run_mutation "KRO label expression changes the hosted domain key" "$rgd_path" \
+	"$cel_labels_fixture | $namespace_labels"' |= sub("hosted-domain"; "other-domain")'
+run_mutation "KRO label expression has trailing data" "$rgd_path" \
+	"$cel_labels_fixture | $namespace_labels"' += "\n"'
+run_mutation "KRO namespace labels have the wrong YAML type" "$rgd_path" \
+	"$namespace_labels"' = ["app.kubernetes.io/managed-by", "kro"]'
 run_mutation "KRO tenant-edit binding changed" "$rgd_path" \
 	'(.spec.resources[] | select(.id == "roleBinding").template.roleRef.name) = "edit"'
 run_mutation "KRO reconciler identity removed" "$rgd_path" \
