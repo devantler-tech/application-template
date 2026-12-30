@@ -149,6 +149,13 @@ workflow files proves publication or a live deployment. [How publishing works](d
 explains the handoff and checks. Release and publication intentionally no-op in this upstream
 template repository.
 
+When company portal registration is enabled, you can register a running Devantler Tech-owned
+application. First confirm that the repository is approved for portal read access under the
+`portal-application-files` policy in `devantler-tech/.github`. Then merge
+`.github/devantler-tech.yaml` into the repository's default branch. For the file format and
+how to verify registration, follow the
+[company portal registration instructions](https://github.com/devantler-tech/business-site/blob/main/server/BILLING.md#our-own-applications).
+
 ## Reference
 
 [`docs/REFERENCE.md`](docs/REFERENCE.md) covers what the scaffold and the rename change, which
