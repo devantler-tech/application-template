@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { STRIPE_KEY, STRIPE_WEBHOOK_SECRET } from '$app/env/private';
-import { draft, pages, type Language } from '#lib/site.js';
-import { deliverTo, price, products, type Product } from '#lib/shop.js';
+import { draft, languages, type Language } from '#lib/site.js';
+import { deliverTo, price, products, shop, type Product } from '#lib/shop.js';
 import { sendMail } from './contact.js';
 
 const origin = process.env.ORIGIN ?? '';
@@ -32,7 +32,7 @@ async function stripe(id: string, fields?: Record<string, string>) {
 
 /** The browser selects one product. Only the catalogue supplies the price, currency and description. */
 export async function paymentPage(product: Product, language: Language) {
-	const back = origin + pages.shop[language].path;
+	const back = origin + shop[language].path;
 	const { name, description } = product.texts[language];
 	const session = await stripe('', {
 		mode: 'payment', locale: language,
@@ -66,8 +66,10 @@ async function notify(id: string, product: Product) {
 	if (session?.id !== id || session.metadata?.site !== origin || session.metadata.product !== product.id ||
 		session.payment_status !== 'paid' || session.currency !== 'dkk' || session.amount_total !== product.ore) return false;
 	if (session.metadata.owner_notified === 'yes') return true;
-	const body = `${id}\n${product.texts.da.name} / ${product.texts.en.name}\n${price(product.ore, 'da')}\n`;
-	if (!(await sendMail('Betalt ordre / Paid order', body))) return false;
+	const subject = languages.map((language) => shop[language].paid).join(' / ');
+	const names = languages.map((language) => product.texts[language].name).join(' / ');
+	const body = `${id}\n${names}\n${price(product.ore, languages[0])}\n`;
+	if (!(await sendMail(subject, body))) return false;
 	const updated = await stripe(id, { 'metadata[owner_notified]': 'yes' });
 	return updated?.id === id && updated.metadata?.owner_notified === 'yes';
 }

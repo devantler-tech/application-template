@@ -345,9 +345,9 @@ jobs:
             grep -F '&lt;script>' "$(find build -path "*/${page}/nye-tider/index.html")"
           done
           # The same site in Danish only: one line changes, and posts and hours need no English.
-          cp src/lib/site.ts "${RUNNER_TEMP}/two-languages"
-          sed -i "s/^export const languages: readonly Language\[\] = \['da', 'en'\];$/export const languages: readonly Language[] = ['da'];/" src/lib/site.ts
-          grep -Fx "export const languages: readonly Language[] = ['da'];" src/lib/site.ts
+          cp src/lib/text.ts "${RUNNER_TEMP}/two-languages"
+          sed -i "s/\['da', 'en'\]/['da']/" src/lib/text.ts
+          grep -Fx "export const languages = ['da'] as const;" src/lib/text.ts
           for file in src/lib/news.json src/lib/hours.json; do
             jq 'walk(if type == "object" then del(.en) else . end)' "${file}" >"${RUNNER_TEMP}/danish"
             cp "${RUNNER_TEMP}/danish" "${file}"
@@ -360,7 +360,7 @@ jobs:
             exit 1
           fi
           npm run test:browser
-          cp "${RUNNER_TEMP}/two-languages" src/lib/site.ts
+          cp "${RUNNER_TEMP}/two-languages" src/lib/text.ts
           printf '[]\n' >src/lib/news.json
           printf '{ "week": [], "days": [] }\n' >src/lib/hours.json
           rm -r static/nyheder
@@ -378,10 +378,11 @@ jobs:
         run: |
           set -eu
           mkdir "${RUNNER_TEMP}/before"
-          cp src/lib/pages/Front.svelte src/lib/site.ts src/app.css "${RUNNER_TEMP}/before"
+          cp src/lib/pages/Front.svelte src/lib/site.ts src/lib/text.ts src/app.css "${RUNNER_TEMP}/before"
           restore() {
             cp "${RUNNER_TEMP}/before/Front.svelte" src/lib/pages/Front.svelte
             cp "${RUNNER_TEMP}/before/site.ts" src/lib/site.ts
+            cp "${RUNNER_TEMP}/before/text.ts" src/lib/text.ts
             cp "${RUNNER_TEMP}/before/app.css" src/app.css
           }
           expect_failure() {
@@ -407,7 +408,7 @@ jobs:
           picture=pladsholder.png
           if [ "${STACK}" = svelte-site-payments ]; then pages=4; picture=bageri.png; fi
           expect_every_page "$((2 * pages))"
-          sed -i "s/^export const languages: readonly Language\[\] = .*/export const languages: readonly Language[] = ['da'];/" src/lib/site.ts
+          sed -i "s/\['da', 'en'\]/['da']/" src/lib/text.ts
           expect_every_page "${pages}"
           restore
           printf 'main { background: url(/missing.png); }\n' >>src/app.css
@@ -469,6 +470,10 @@ jobs:
           npm run build
           grep -F 'content="noindex"' build/index.html
           npm run test:browser -- --grep 'search engines'
+
+      - name: Test every page in three languages
+        if: startsWith(matrix.stack, 'svelte-site')
+        run: sh stacks/website-tests/test.sh "${RUNNER_TEMP}/plain"
 
   validate-stacks:
     name: Validate Stacks

@@ -1,0 +1,14 @@
+{
+	"locale": "de-DE",
+	"name": "Deutsch",
+	"skip": "Zum Inhalt",
+	"menu": "Seiten",
+	"missing": "Seite nicht gefunden",
+	"explanation": "Diese Seite gibt es nicht.",
+	"home": "Zur Startseite",
+	"error": "Etwas ist schiefgegangen",
+	"retry": "Bitte versuchen Sie es später noch einmal oder schreiben Sie an",
+	"hours": "Öffnungszeiten",
+	"closed": "Geschlossen",
+	"other": "Besondere Öffnungszeiten"
+}

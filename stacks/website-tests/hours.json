@@ -1,0 +1,6 @@
+{
+	"week": [[{ "start": "07:00", "end": "15:00" }], [], [], [], [], [], []],
+	"days": [
+		{ "date": "2099-12-24", "periods": [], "texts": { "da": "Juleaften", "en": "Christmas Eve", "de": "Heiligabend" } }
+	]
+}

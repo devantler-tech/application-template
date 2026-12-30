@@ -1,7 +1,7 @@
 # Contact form
 
-The contact page has a form that sends a visitor's message to one mailbox. It works without scripts, in both
-languages. When something is missing or the message can't be sent, the visitor sees why and keeps the text.
+The form sends messages to one mailbox. It works without scripts in every language on the site.
+Edit labels and replies in `src/lib/text/<language>/contact.json`. If sending fails, visitors see why and keep their text.
 
 The mail goes out through Amazon SES from `<project>@send.devantler.tech`. There is no password to store or
 renew, and the customer's DNS stays as it is.
@@ -45,8 +45,8 @@ The visitor sees that the message wasn't sent, and the site logs the name of the
 
 ## The privacy page
 
-Say what happens to a message. Adapt this text to what is true for the site, and put it under "Når du skriver
-til os" and "When you write to us" in `src/lib/pages/Privacy.svelte`:
+Say what happens to a message. Adapt this text to the site. Fill in `message` in
+`src/lib/text/<language>/privacy.json` for each language.
 
 > Når du bruger formularen, får vi dit navn, din mailadresse og din besked som en mail. Mailen sendes gennem
 > Amazon i EU. Vi bruger oplysningerne kun til at svare dig. Hjemmesiden gemmer dem ikke, og vi sletter mailen,
@@ -68,7 +68,8 @@ scripts/scaffold.sh svelte-site-form --tenancy <name of the site>
 ```
 
 1. Copy these over the site's own: `Dockerfile`, `server.js`, `vite.config.ts`, `src/env.ts`, `src/params.ts`,
-   `src/lib/server/`, `src/routes/`, `src/lib/pages/Contact.svelte`, `src/lib/redirects.ts`, `e2e/` and this page.
+   `src/lib/server/`, `src/routes/`, `src/lib/pages/Contact.svelte`, `src/lib/contact.ts`, `src/lib/redirects.ts`, `e2e/` and this page.
+   Use the new `contact.json` in each language. Keep the old address, menu label, title and description.
 2. Delete `nginx.conf`. A header the site has changed there must be moved to `server.js`.
 3. Copy `dependencies`, the packages the site doesn't have, and the `build`, `start` and `serve:test` scripts from
    `package.json`. Use `serve:test` as the command in `playwright.config.ts`. Then run

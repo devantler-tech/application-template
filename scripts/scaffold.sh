@@ -267,8 +267,8 @@ else
 import { shop } from './shop.ts';
 s/'contact' | 'privacy'/'shop' | 'contact' | 'privacy'/
 s/'contact', 'privacy'/'shop', 'contact', 'privacy'/
-s/^	front: {/	shop,\\
-	front: {/" src/lib/site.ts
+s/^	front: page/	shop,\\
+	front: page/" src/lib/site.ts
 		substitute "1a\\
 	import Shop from '#lib/pages/Shop.svelte';
 s/{ front: Front,/{ shop: Shop, front: Front,/" 'src/routes/[...path]/+page.svelte'

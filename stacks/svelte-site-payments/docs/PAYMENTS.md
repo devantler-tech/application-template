@@ -5,7 +5,7 @@
 Du sælger én vare ad gangen til en fast pris. Køberen betaler hos Stripe. Pengene går til din egen
 Stripe-konto. Stripe tager gebyr og sender kvitteringen. Hjemmesiden gemmer hverken ordre eller køber.
 
-1. Giv os navn, beskrivelse og samlet pris med moms og levering for hver vare, på dansk og engelsk.
+1. Giv os navn og beskrivelse af hver vare på alle sidens sprog og én pris med moms og levering.
    Oplys også firmanavn, adresse, CVR, telefon og mail.
    Sig også, hvilke lande du sender til. Stripe beder så om adressen, og du finder den ved betalingen i Stripe.
 2. Beskriv levering, fortrydelsesret, undtagelser, reklamation, klagemuligheder og brug af oplysninger.
@@ -22,7 +22,7 @@ komme igen. Samme nummer i to mails betyder én ordre. Tjek Stripe, før du udle
 Sell one item at a time for a fixed total. The buyer pays on Stripe’s page. Your Stripe account receives
 the money. Stripe charges its fees and sends the receipt. The site keeps no orders or buyer details.
 
-1. Supply each name and description in Danish and English, with one total including VAT and delivery.
+1. Give each product a name and description in every language on the site and one price including VAT and delivery.
    Give your legal name, street address, CVR, phone and email. Say which countries you send to. Stripe then asks
    for the address, and you find it with the payment in Stripe.
 2. Explain delivery, withdrawal, exceptions, faulty goods, complaints and use of personal details.
@@ -43,8 +43,10 @@ a retry can also send again. Two emails with the same Session ID mean one order.
    Keep Stripe’s default `checkout.stripe.com` payment page. Allow HTTPS to `api.stripe.com`.
    On the platform the mail sender also enables the required DNS lookups.
 2. Follow [Website](WEBSITE.md). Set `shareImage` to your own picture or to `/share.jpg` before running
-   `npm run share`. Fill in the seller in `src/lib/site.ts` and the phone, terms and products in
+   `npm run share`. Fill in the seller in `src/lib/site.ts` and the phone and prices in
    `src/lib/shop.ts`. Use a unique id and a whole number of øre, e.g. `4500` for 45 kr. No extras at Checkout.
+   Write terms and product details in each `src/lib/text/<language>/shop.json`. For an id of `bread`, use
+   `breadName` and `breadDescription`. Check that Stripe Checkout supports the languages you choose.
    List the countries you send to in `deliverTo`, or leave it empty when buyers pick the item up.
    For payouts in DKK the [minimum](https://docs.stripe.com/payments/mobilepay) is 250 øre.
    Keep the id, price and domain stable while payments can still complete. Update the privacy page for
@@ -53,7 +55,7 @@ a retry can also send again. Two emails with the same Session ID mean one order.
    steps, form, return costs and exceptions, and the complaints body. Provide online withdrawal where
    required. Send the agreed terms in a form the buyer can keep. A receipt alone may be insufficient.
    See [Net-tjek](https://forbrugerombudsmanden.dk/publikationer/retningslinjer-og-vejledninger/vejledninger-longreads/webshop-guide-nettjek).
-4. Preview with Node 26, `npm ci` and `npm run dev`. Finish both languages, then set `draft` to `false`.
+4. Preview with Node 26, `npm ci` and `npm run dev`. Finish every language, then set `draft` to `false`.
    The build refuses drafts, empty terms and placeholders. Install Chromium once with
    `npm exec -- playwright install chromium`. Run `npm run lint && npm run check && npm test && npm run build && npm run test:browser`.
    The tests start local Checkout and mail servers. They need no account.
@@ -65,7 +67,7 @@ a retry can also send again. Two emails with the same Session ID mean one order.
    `stripe_key` and `stripe_webhook_secret`. The deployment reads them as `STRIPE_KEY` and
    `STRIPE_WEBHOOK_SECRET`. Elsewhere, supply those private runtime variables through your host’s secret store.
    Keep both out of Git, builds, CI and browser code. Restart after rotation. Start the built site with `npm start`.
-7. Open `/butik/` or `/en/shop/`. Cancel once. Then use test card `4242 4242 4242 4242`, a future expiry
+7. Open the shop in each language. Cancel once. Then use test card `4242 4242 4242 4242`, a future expiry
    and any three digits. Try MobilePay’s test approval too. Check the paid Session, the owner’s mail and
    `owner_notified=yes` on the completed Session. Resend the event in Workbench and check for one mail.
    [Test receipts](https://docs.stripe.com/receipts) may need sending by hand. Repeat setup in live mode
@@ -82,7 +84,8 @@ only after the mail service accepts it. A failure returns 503 for retry. Check f
 For a plain `svelte-site`, add [the form](CONTACT-FORM.md#add-it-to-a-site-made-from-svelte-site) first.
 Scaffold the payments site beside it with the same name. Merge these changes, keeping your own content and settings.
 
-- Copy `check-shop.mjs`, `src/lib/shop.ts`, `src/lib/pages/Shop.svelte`, `src/lib/server/payments*.ts`,
+- Copy `check-shop.mjs`, `src/lib/shop.ts`, `src/lib/text/<language>/shop.json` for each language,
+  `src/lib/pages/Shop.svelte`, `src/lib/server/payments*.ts`,
   `src/routes/[...path=shop]/`, `src/routes/stripe/`, `e2e/payments.spec.ts`, `e2e/stripe-server.ts` and this page.
 - Merge the shop entries from `src/lib/site.ts`, `src/routes/[...path]/`, `src/env.ts`, `src/params.ts`,
   the shared sender from `src/lib/server/contact.ts` and the `build` and `serve:test` scripts from `package.json`.

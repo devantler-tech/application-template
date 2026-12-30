@@ -55,8 +55,8 @@ søgemaskiner og delte links på det gamle.
 Prøv på en telefon, uden wifi:
 
 - [ ] Forsiden vises, og der er en hængelås ved adressen.
-- [ ] En side længere inde virker, for eksempel `/kontakt/`.
-- [ ] `/findes-ikke/` viser hjemmesidens egen side med teksten "Siden findes ikke".
+- [ ] Åbn kontaktsiden på hvert sprog. Skifter du sprog, bliver du på kontaktsiden.
+- [ ] `/findes-ikke/` viser et link til forsiden på hvert sprog.
 - [ ] Adressen med `www` og adressen med `http://` ender begge samme sted.
 - [ ] Du kan både sende og få mail.
 
@@ -128,8 +128,8 @@ engines and shared links lead to the old one.
 Try on a phone, without wifi:
 
 - [ ] The front page shows, with a padlock at the address.
-- [ ] A page further in works, such as `/kontakt/` or `/en/contact/`.
-- [ ] `/not-there/` shows the website's own page with a link to the front page, and not the provider's.
+- [ ] Open the contact page in each language. Changing language keeps you on the contact page.
+- [ ] `/not-there/` shows a link to the front page in each language.
 - [ ] The address with `www` and the address with `http://` both end in the same place.
 - [ ] You can both send and receive email.
 
