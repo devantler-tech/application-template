@@ -17,7 +17,8 @@ if [ ! -f server.js ]; then
 		before=$(mktemp "$site.XXXXXX")
 		cp -p "$site" "$before"
 		trap 'mv "$before" "$site"' EXIT
-		statistics="{ origin: 'https://stats.example.test', websiteId: '44ec3110-26c2-4977-bdfd-a77c5d97487a',"
+		statistics_origin=https://stats.example.test
+		statistics="{ origin: '$statistics_origin', websiteId: '44ec3110-26c2-4977-bdfd-a77c5d97487a',"
 		statistics="$statistics operator: 'Corner Bakery', retention: { en: '30 days', da: '30 dage' } }"
 		sed -i "s~^} | undefined = undefined;\$~} | undefined = $statistics;~" "$site"
 		npm run build
@@ -28,7 +29,8 @@ if [ ! -f server.js ]; then
 			}
 		done
 		unset SITE_BASE_URL
-		npm run test:browser -- e2e/site.spec.ts --grep 'works for everyone|is light, fast and keeps to this site'
+		VISITOR_STATISTICS_BUDGET_ORIGIN="$statistics_origin" \
+			npm run test:browser -- e2e/site.spec.ts --grep 'works for everyone|is light, fast and keeps to this site'
 	)
 fi
 mkdir -p static/nyheder move

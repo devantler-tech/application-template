@@ -3,14 +3,14 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { words } from '../src/lib/text';
 import { comingDays, hours, structuredHours, today } from '../src/lib/hours';
-import { absolute, company, draft, languages, pages, searchable, shareImage, sitePages, visitorStatistics } from '../src/lib/site';
+import { absolute, company, draft, languages, pages, searchable, shareImage, sitePages } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
 const placeholder = /pladsholder|placeholder|example\.(com|net|org|invalid)/i;
 const locales: Record<string, string> = { da: 'da_DK', en: 'en_GB' };
 const image = Boolean(process.env.SITE_BASE_URL);
-const collector = visitorStatistics ? new URL(visitorStatistics.origin).origin : undefined;
+const collector = process.env.VISITOR_STATISTICS_BUDGET_ORIGIN;
 
 if (collector) {
 	test.beforeEach(async ({ page }) => {
