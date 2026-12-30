@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { hash, sign } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { draft, searchable, siteUrl } from '#lib/site.ts';
 import { GET as robots } from '../src/routes/robots.txt/+server.ts';
@@ -52,7 +52,8 @@ async function livePages() {
 
 	for (const page of pages) {
 		const html = await request(page, {}, 300_000);
-		const head = html.split('</head>')[0].replace(/<!--.*?-->/gs, '');
+		// A tag inside a comment counts too: it stops the command, which is the safe side.
+		const head = html.split('</head>')[0];
 		const links = head.match(/<link\b[^>]*\srel=["']?canonical\b[^>]*>/gi) ?? [];
 		const hidden = /<meta\b(?=[^>]*\sname=["']?(robots|googlebot|bingbot)\b)[^>]*\b(noindex|none)\b/i;
 		check(links.length === 1 && links[0].includes('rel="canonical" href="' + page + '"') &&
@@ -62,10 +63,20 @@ async function livePages() {
 }
 
 function readSmall(path) {
-	const file = lstatSync(path, { throwIfNoEntry: false });
-	if (!file) return;
-	check(file.isFile() && file.size <= 256, 'Tjek filerne. / Check the files.');
-	return readFileSync(path, 'utf8');
+	let file;
+	try {
+		file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+	} catch (error) {
+		if (error.code === 'ENOENT') return;
+		throw error;
+	}
+	try {
+		const found = fstatSync(file);
+		check(found.isFile() && found.size <= 256, 'Tjek filerne. / Check the files.');
+		return readFileSync(file, 'utf8');
+	} finally {
+		closeSync(file);
+	}
 }
 
 async function login(account) {

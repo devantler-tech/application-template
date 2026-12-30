@@ -69,7 +69,7 @@ async function website(t) {
 		let body = '';
 		for await (const chunk of req) body += chunk;
 		calls.push({ url, method: req.method, headers: req.headers, body });
-		const reply = replies[url] ?? 404;
+		const reply = Object.hasOwn(replies, url) ? replies[url] : 404;
 		if (typeof reply === 'function') return reply(res);
 		if (typeof reply === 'number') return res.writeHead(reply).end('private-reply secret-access');
 		res.end(typeof reply === 'string' ? reply : JSON.stringify(reply));
@@ -228,7 +228,7 @@ test('a refusal, bad JSON or an unconfirmed owner stops the next step without pr
 		replies[url] = good;
 	}
 	await run();
-	assert.ok(!providers().includes(bing));
+	assert.equal(providers().filter((url) => url === bing).length, 0);
 });
 
 test('limits apply while reading the body, even without a content length or a final chunk', async (t) => {
