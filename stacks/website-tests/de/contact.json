@@ -1,11 +1,11 @@
 {
-	"slug": "kontakt",
-	"menu": "Kontakt",
-	"title": "Kontakt zur Backstube",
-	"description": "Schreiben Sie uns eine Nachricht. Wir antworten am nächsten Werktag.",
-	"write": "Schreiben Sie an",
-	"reply": "Wir antworten am nächsten Werktag.",
-	"before": "Die",
-	"privacy": "Datenschutzerklärung",
-	"after": "erklärt, welche Daten wir speichern."
+  "slug": "kontakt",
+  "menu": "Kontakt",
+  "title": "Kontakt zur Backstube",
+  "description": "Schreiben Sie uns eine Nachricht. Wir antworten am nächsten Werktag.",
+  "write": "Schreiben Sie an",
+  "reply": "Wir antworten am nächsten Werktag.",
+  "before": "Die",
+  "privacy": "Datenschutzerklärung",
+  "after": "erklärt, welche Daten wir speichern."
 }

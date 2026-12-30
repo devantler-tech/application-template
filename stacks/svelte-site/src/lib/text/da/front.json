@@ -1,12 +1,12 @@
 {
-	"menu": "Forside",
-	"title": "Pladsholder: Hvad I laver, og hvor",
-	"description": "Pladsholder: Skriv med en eller to sætninger, hvad kunden får hos jer. Teksten vises i søgeresultater.",
-	"heading": "Pladsholder: Det får kunden hos jer",
-	"intro": "Pladsholder: Skriv, hvem I hjælper, og hvad der bliver lettere for dem.",
-	"action": "Skriv til os",
-	"steps": "Sådan foregår det",
-	"first": "Pladsholder: Det første, der sker.",
-	"next": "Pladsholder: Det næste.",
-	"last": "Pladsholder: Sådan slutter det."
+  "menu": "Forside",
+  "title": "Pladsholder: Hvad I laver, og hvor",
+  "description": "Pladsholder: Skriv med en eller to sætninger, hvad kunden får hos jer. Teksten vises i søgeresultater.",
+  "heading": "Pladsholder: Det får kunden hos jer",
+  "intro": "Pladsholder: Skriv, hvem I hjælper, og hvad der bliver lettere for dem.",
+  "action": "Skriv til os",
+  "steps": "Sådan foregår det",
+  "first": "Pladsholder: Det første, der sker.",
+  "next": "Pladsholder: Det næste.",
+  "last": "Pladsholder: Sådan slutter det."
 }

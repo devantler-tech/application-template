@@ -1,14 +1,14 @@
 {
-	"locale": "en-GB",
-	"name": "English",
-	"skip": "Skip to content",
-	"menu": "Pages",
-	"missing": "Page not found",
-	"explanation": "This page does not exist.",
-	"home": "Go to the front page",
-	"error": "Something went wrong",
-	"retry": "Try again in a moment, or write to",
-	"hours": "Opening hours",
-	"closed": "Closed",
-	"other": "Special opening hours"
+  "locale": "en-GB",
+  "name": "English",
+  "skip": "Skip to content",
+  "menu": "Pages",
+  "missing": "Page not found",
+  "explanation": "This page does not exist.",
+  "home": "Go to the front page",
+  "error": "Something went wrong",
+  "retry": "Try again in a moment, or write to",
+  "hours": "Opening hours",
+  "closed": "Closed",
+  "other": "Special opening hours"
 }

@@ -1,14 +1,14 @@
 {
-	"locale": "da-DK",
-	"name": "Dansk",
-	"skip": "Gå til indholdet",
-	"menu": "Sider",
-	"missing": "Siden findes ikke",
-	"explanation": "Siden findes ikke.",
-	"home": "Gå til forsiden",
-	"error": "Noget gik galt",
-	"retry": "Prøv igen om lidt, eller skriv til",
-	"hours": "Åbningstider",
-	"closed": "Lukket",
-	"other": "Særlige åbningstider"
+  "locale": "da-DK",
+  "name": "Dansk",
+  "skip": "Gå til indholdet",
+  "menu": "Sider",
+  "missing": "Siden findes ikke",
+  "explanation": "Siden findes ikke.",
+  "home": "Gå til forsiden",
+  "error": "Noget gik galt",
+  "retry": "Prøv igen om lidt, eller skriv til",
+  "hours": "Åbningstider",
+  "closed": "Lukket",
+  "other": "Særlige åbningstider"
 }
