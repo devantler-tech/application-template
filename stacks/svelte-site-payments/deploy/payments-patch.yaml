@@ -1,0 +1,16 @@
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: STRIPE_KEY
+    valueFrom:
+      secretKeyRef:
+        name: app-secrets
+        key: STRIPE_KEY
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: STRIPE_WEBHOOK_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: app-secrets
+        key: STRIPE_WEBHOOK_SECRET
