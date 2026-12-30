@@ -270,6 +270,12 @@ jobs:
             }
             docker rm --force demo-app
           done
+      - name: Test the standalone contact form with SMTP
+        if: matrix.stack == 'svelte-site-form' || matrix.stack == 'svelte-site-payments'
+        working-directory: ${{ runner.temp }}/plain
+        env:
+          CONTACT_TEST_SMTP: "1"
+        run: npm run test:browser -- e2e/contact.spec.ts
       - name: Move a local website and check that unfinished redirects stop a release
         if: startsWith(matrix.stack, 'svelte-site')
         working-directory: ${{ env.APP }}

@@ -2,10 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { languages, pages } from '../src/lib/site';
 import { startMailServer } from './mail-server';
+import { startSmtpServer } from './smtp-server';
 
-// The stand-in for Amazon SES that the serve:test script points the site at.
-let mail: Awaited<ReturnType<typeof startMailServer>>;
-test.beforeAll(async () => (mail = await startMailServer(2525)));
+// Match the delivery method that serve:test configures for the built site.
+const startRelay = process.env.CONTACT_TEST_SMTP ? startSmtpServer : startMailServer;
+let mail: Awaited<ReturnType<typeof startRelay>>;
+test.beforeAll(async () => (mail = await startRelay(2525)));
 test.afterAll(() => mail.stop());
 test.beforeEach(() => {
 	mail.mails.length = 0;

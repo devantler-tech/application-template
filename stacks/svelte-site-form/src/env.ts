@@ -4,5 +4,7 @@ const text = { schema: (value: string | undefined) => value ?? '' };
 
 export const variables = defineEnvVars({
 	CONTACT_TO: text,
-	CONTACT_PROJECT: text
+	CONTACT_PROJECT: text,
+	SMTP_URL: text,
+	SMTP_FROM: text
 });

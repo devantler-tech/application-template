@@ -3,18 +3,10 @@
 The form sends messages to one mailbox. It works without scripts in every language on the site.
 Edit labels and replies in `src/lib/text/<language>/contact.json`. If sending fails, visitors see why and keep their text.
 
-On our platform the mail goes out through Amazon SES from `<project>@send.devantler.tech`. There is no password to store or
-renew, and the customer's DNS stays as it is.
+On Devantler Tech hosting, mail goes through Amazon SES from `<project>@send.devantler.tech`. The platform
+signs in automatically. On your own Node host, you can connect the form to your mail provider using SMTP.
 
-## With another host
-
-Scaffold without `--tenancy`. There is no `deploy/` or Dockerfile in that copy. Follow the
-[Node instructions](PUT-ONLINE.md#for-a-technical-person). Set `ORIGIN` and `CONTACT_TO` at the host.
-Replace the platform sender in `src/lib/server/mail.ts` with the host's mail service. Keep the checks
-in `src/lib/server/contact.ts` and restrict delivery to the agreed mailbox. Update the privacy page.
-Send from the finished site and check the mailbox. The browser test uses a stand-in.
-
-## Set it up
+## Set it up on Devantler Tech hosting
 
 1. **Declare the sender.** Follow [Sending email](https://github.com/devantler-tech/platform/blob/main/docs/TENANTS.md)
    in the platform's guide. It takes two short files, and they name the mailbox that gets the messages.
@@ -26,6 +18,25 @@ Send from the finished site and check the mailbox. The browser test uses a stand
 
 The other values follow from the project's name, and the scaffold fills them in. `CONTACT_PROJECT` is that name.
 
+## Set it up on your own host
+
+Scaffold without `--tenancy` and follow the [Node instructions](PUT-ONLINE.md#for-a-technical-person).
+The standalone scaffold starts without `deploy/` or a Dockerfile.
+
+Use the private environment settings on the host that runs the site. These apply to the contact form and the
+order emails from the shop starter.
+
+| Setting | What to enter |
+| --- | --- |
+| `CONTACT_TO` | The single mailbox that should receive messages from the site. |
+| `SMTP_FROM` | A sender address your mail provider has approved. |
+| `SMTP_URL` | Your provider's SMTP endpoint, such as `smtp://smtp.example.com:587` for STARTTLS or `smtps://smtp.example.com:465` for TLS on connection. |
+
+If the provider requires sign-in, put `username:password@` before the host in the private URL. Percent-encode
+special characters in the username and password. Keep the URL on the host and out of the repository, the handover
+zip and diagnostic logs. Set `ORIGIN` to the public HTTPS address, then send a message in every language and check
+its arrival. The visitor's address appears only as the reply address.
+
 ## When nothing arrives
 
 The visitor sees that the message wasn't sent, and the site logs the name of the error:
@@ -35,6 +46,8 @@ The visitor sees that the message wasn't sent, and the site logs the name of the
 | `AccessDenied` | The sender isn't declared yet, or it is declared for another project |
 | `AccessDeniedException` | `CONTACT_TO` isn't the mailbox in the declaration |
 | `TimeoutError` | The site can't reach Amazon. The declaration opens the network too, so check that it is applied |
+| `SMTP` | Check that the host can reach the mail provider, the sign-in works, and the sender is approved |
+| `Invalid SMTP mailbox` | Enter one approved sender address and one recipient address |
 
 ## What it protects
 
@@ -51,10 +64,14 @@ The visitor sees that the message wasn't sent, and the site logs the name of the
 `npm run build && npm run test:browser` fills in the form as a visitor. A stand-in for Amazon in
 `e2e/mail-server.ts` receives the mail, so nothing leaves your machine.
 
+With a built site, `CONTACT_TEST_SMTP=1 npm run test:browser -- e2e/contact.spec.ts` uses a local SMTP relay
+to exercise delivery and refusal through the form in every language.
+
 ## The privacy page
 
 Say what happens to a message. Adapt this text to the site. Fill in `message` in
 `src/lib/text/<language>/privacy.json` for each language.
+If you use SMTP, replace Amazon and the sending region below with your provider and the actual region.
 
 > Når du bruger formularen, får vi dit navn, din mailadresse og din besked som en mail. Mailen sendes gennem
 > Amazon i EU. Vi bruger oplysningerne kun til at svare dig. Hjemmesiden gemmer dem ikke, og vi sletter mailen,
@@ -84,4 +101,4 @@ scripts/scaffold.sh svelte-site-form --tenancy <name of the site>
    `npm uninstall @sveltejs/adapter-static`.
 4. Copy `deploy/serviceaccount.yaml` and `deploy/contact-form-patch.yaml`, and list them in
    `deploy/kustomization.yaml` as the fresh site does.
-5. Set it up as above, and run the checks.
+5. Follow the setup for your host and run the checks.

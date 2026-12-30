@@ -1,4 +1,4 @@
-import { CONTACT_TO } from '$app/env/private';
+import { CONTACT_TO, SMTP_FROM, SMTP_URL } from '$app/env/private';
 import { languages, pages, siteName } from '#lib/site.js';
 
 export interface Message {
@@ -29,7 +29,7 @@ export function checkMessage(message: Message): (keyof Message)[] {
 	);
 }
 
-/** Sends a checked message to the site's own mailbox, and says whether Amazon took it. Nothing is stored. */
+/** Sends a checked message to the site's own mailbox, and says whether its mail service took it. Nothing is stored. */
 export async function sendMessage({ name, email, text }: Message): Promise<boolean> {
 	const now = Date.now();
 	sentAt = sentAt.filter((time) => now - time < anHour);
@@ -43,7 +43,16 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 
 /** Only the site's declared mailbox can receive mail. Keep visitor data out of error reports. */
 export async function sendMail(subject: string, text: string, replyTo?: { name: string; address: string }): Promise<boolean> {
+	const message = { to: CONTACT_TO, subject, text, replyTo };
 	// Opening the contact page needs no mail libraries.
+	if (SMTP_URL) {
+		if (!address.test(SMTP_FROM) || !address.test(CONTACT_TO)) {
+			if (replyTo) console.error('Mail delivery failed', 'Invalid SMTP mailbox');
+			return false;
+		}
+		const { sendViaSMTP } = await import('./smtp.js');
+		return sendViaSMTP({ ...message, from: { name: siteName, address: SMTP_FROM } }, SMTP_URL, !replyTo);
+	}
 	const { sendMail: deliver } = await import('./mail.js');
-	return deliver({ from: siteName, to: CONTACT_TO, subject, text, replyTo, silent: !replyTo });
+	return deliver({ ...message, from: siteName, silent: !replyTo });
 }
