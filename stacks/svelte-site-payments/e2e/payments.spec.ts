@@ -20,13 +20,14 @@ test.beforeEach(({ baseURL }) => {
 });
 test.use({ javaScriptEnabled: false });
 
-const words = {
-	da: { order: 'Bestil og betal', cancelled: 'afbrudt', returned: 'kvittering' },
-	en: { order: 'Order and pay', cancelled: 'cancelled', returned: 'receipt' }
+const words: Record<string, { order: string; cancelled: string; returned: string; vat: string }> = {
+	da: { order: 'Bestil og betal', cancelled: 'afbrudt', returned: 'kvittering', vat: 'inkl. moms' },
+	en: { order: 'Order and pay', cancelled: 'cancelled', returned: 'receipt', vat: 'incl. VAT' }
 };
 for (const language of languages) {
-	const { order, cancelled, returned } = words[language];
-	const { path } = pages.shop[language];
+	const text = pages.shop[language];
+	const { order, cancelled, returned, vat } = words[language] ?? { ...text, cancelled: text.cancel };
+	const { path } = text;
 
 	test(`a buyer can use the keyboard and neither return proves payment (${language})`, async ({ page, baseURL }) => {
 		await page.route('**/*', (route) =>
@@ -39,7 +40,7 @@ for (const language of languages) {
 		}
 		const button = page.getByRole('button', { name: order }).first();
 		await expect(button).toContainText(price(products[0].ore, language));
-		await expect(button).toContainText(language === 'da' ? 'inkl. moms' : 'incl. VAT');
+		await expect(button).toContainText(vat);
 		// Editing the form in the browser must not change the price sent to Checkout.
 		await button.evaluate((element) => element.insertAdjacentHTML('beforebegin', '<input type="hidden" name="price" value="1">'));
 		for (let tab = 0; tab < 20 && !(await button.evaluate((element) => element.matches(':focus'))); tab++) {
@@ -77,7 +78,7 @@ for (const language of languages) {
 	});
 }
 
-const shop = pages.shop.da.path;
+const shop = pages.shop[languages[0]].path;
 test('an unknown product never reaches Stripe', async ({ request, baseURL }) => {
 	const answer = await request.post(shop, {
 		headers: { accept: 'text/html', origin: baseURL ?? '' }, form: { product: 'unknown-product' }, maxRedirects: 0

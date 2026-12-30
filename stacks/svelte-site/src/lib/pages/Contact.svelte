@@ -2,14 +2,9 @@
 	import { company, pages, type Language } from '#lib/site.js';
 
 	let { language }: { language: Language } = $props();
+	let text = $derived(pages.contact[language]);
 </script>
 
-{#if language === 'da'}
-	<h1>Kontakt</h1>
-	<p>Skriv til <a href="mailto:{company.email}">{company.email}</a>. Pladsholder: Så hurtigt svarer I.</p>
-	<p>I <a href={pages.privacy.da.path}>privatlivsteksten</a> står der, hvad vi gemmer, når du skriver.</p>
-{:else}
-	<h1>Contact</h1>
-	<p>Write to <a href="mailto:{company.email}">{company.email}</a>. Placeholder: How soon you answer.</p>
-	<p>The <a href={pages.privacy.en.path}>privacy page</a> says what we keep when you write.</p>
-{/if}
+<h1>{text.menu}</h1>
+<p>{text.write} <a href="mailto:{company.email}">{company.email}</a>. {text.reply}</p>
+<p>{text.before} <a href={pages.privacy[language].path}>{text.privacy}</a> {text.after}</p>

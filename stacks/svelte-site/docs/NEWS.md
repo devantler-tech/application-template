@@ -7,6 +7,7 @@ follow.
 ## Write a post
 
 Add an entry to `src/lib/news.json`. The order in the file doesn't matter, because the newest date comes first.
+Use one entry in `texts` for each language in `src/lib/text.ts`. If you fetch posts, translate them at the source.
 
 ```json
 [
@@ -72,7 +73,8 @@ it the right to make the pull request.
 
 ## Before the first post
 
-Replace the title and the description of `news` in `src/lib/site.ts`. They still say `Pladsholder`.
+Edit the title and description in `src/lib/text/<language>/news.json` for each language.
+Keep the post `id` the same in every language. Only the part before it changes.
 
 ## Add it to a site made before the section existed
 
@@ -80,6 +82,7 @@ Make a fresh site from the [application template](https://github.com/devantler-t
 your own, and copy these files from it:
 
 - `src/lib/news.json`, `src/lib/fetch-news.ts`, `src/lib/fetch-news.test.ts`, `src/lib/pages/News.svelte` and this page
+- `src/lib/text/<language>/news.json` for each language. If you have no `src/lib/text.ts` yet, follow [Website](WEBSITE.md) first
 - the files of the [opening hours](HOURS.md#add-it-to-a-site-made-before-the-section-existed), which the command also needs
 - `.github/workflows/update-news.yaml` and `.github/scripts/propose-news.sh`
 - `src/routes/[...path]/`, `src/routes/sitemap.xml/`, `src/lib/site.test.ts` and `e2e/site.spec.ts`

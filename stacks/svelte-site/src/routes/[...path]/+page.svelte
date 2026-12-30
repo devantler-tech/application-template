@@ -6,16 +6,12 @@
 	import News from '#lib/pages/News.svelte';
 	import Privacy from '#lib/pages/Privacy.svelte';
 	import { absolute, company, draft, languages, pageIds, pages, searchable, shareImage, siteName } from '#lib/site.js';
+	import { words } from '#lib/text.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const contents = { front: Front, news: News, contact: Contact, privacy: Privacy };
-	const locales = { da: 'da_DK', en: 'en_GB' };
-	const words = {
-		da: { skip: 'Gå til indholdet', menu: 'Sider', switch: 'Dansk' },
-		en: { skip: 'Skip to content', menu: 'Pages', switch: 'English' }
-	};
 	let text = $derived(data.texts[data.language]);
 	let Content = $derived(contents[data.id]);
 </script>
@@ -33,7 +29,7 @@
 	<meta property="og:title" content={text.title} />
 	<meta property="og:description" content={text.description} />
 	<meta property="og:url" content={absolute(text.path)} />
-	<meta property="og:locale" content={locales[data.language]} />
+	<meta property="og:locale" content={words[data.language].locale.replace('-', '_')} />
 	<meta property="og:image" content={absolute(shareImage)} />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
@@ -45,8 +41,8 @@
 		{#each pageIds.filter((id) => id !== 'privacy') as id (id)}
 			<a href={pages[id][data.language].path} aria-current={id !== data.id ? undefined : data.post ? 'true' : 'page'}>{pages[id][data.language].menu}</a>
 		{/each}
-		{#each languages.filter((language) => language !== data.language) as language (language)}
-			<a href={data.texts[language].path} lang={language} hreflang={language}>{words[language].switch}</a>
+		{#each languages.filter((language): boolean => language !== data.language) as language (language)}
+			<a href={data.texts[language].path} lang={language} hreflang={language}>{words[language].name}</a>
 		{/each}
 	</nav>
 </header>

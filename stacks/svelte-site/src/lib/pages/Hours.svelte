@@ -1,13 +1,10 @@
 <script lang="ts">
 	import { comingDays, hours, structuredHours, today, type Period } from '#lib/hours.js';
+	import { words } from '#lib/text.js';
 	import type { Language } from '#lib/site.js';
 
 	let { language }: { language: Language } = $props();
 
-	const words = {
-		da: { title: 'Åbningstider', closed: 'Lukket', other: 'Særlige åbningstider', locale: 'da-DK' },
-		en: { title: 'Opening hours', closed: 'Closed', other: 'Special opening hours', locale: 'en-GB' }
-	};
 	const from = today();
 	const days = comingDays(hours, from);
 	// 5 January 2026 is a Monday.
@@ -24,7 +21,7 @@
 	<svelte:element this={'script'} type="application/ld+json">{structured}</svelte:element>
 </svelte:head>
 
-<h2>{words[language].title}</h2>
+<h2>{words[language].hours}</h2>
 <table>
 	<tbody>
 		{#each hours.week as periods, day (day)}

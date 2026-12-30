@@ -48,6 +48,8 @@ and replace the hours with the ones they get:
 ## Before the first hours
 
 Replace the company's name, address and email in `src/lib/site.ts`. Search engines read them together with the hours.
+In `hours.json`, give a reason for each special day in every published language. If you fetch the hours, do this at the source.
+In `src/lib/text/<language>/site.json`, `hours`, `closed` and `other` are the labels. The `locale` sets how dates look.
 
 ## Add it to a site made before the section existed
 

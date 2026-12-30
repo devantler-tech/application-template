@@ -1,0 +1,31 @@
+#!/usr/bin/env sh
+# Validate Stacks has already built the plain scaffold and the tenant image.
+set -eu
+fixture=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+cd "$1"
+test ! -d stacks
+if [ ! -f src/lib/shop.ts ]; then
+	cp static/pladsholder.png static/bageri.png
+	sed -i 's/^export const draft: boolean = true;$/export const draft: boolean = false;/;
+		s/pladsholder/bageri/g; s/Pladsholder/Bageri/g; s/Placeholder/Bakery/g; s/example\.invalid/bageri.test/g' \
+		src/lib/site.ts src/lib/text/*/*.json
+fi
+mkdir -p static/nyheder move
+cp static/bageri.png static/nyheder/bread.png
+echo '[{"from":"/alt.html","to":"/de/kontakt/"}]' >move/redirects.json
+cp "$fixture/languages.spec.ts" e2e/
+sh "$fixture/add-language.sh" .
+npm run lint
+npm run check
+npm test
+if [ ! -f server.js ]; then
+	# Serve the plain files through the same nginx to exercise the headers as well.
+	container=$(docker run --detach --read-only --tmpfs /tmp --user 1000:1000 --cap-drop ALL \
+		--security-opt no-new-privileges --network host --volume "$PWD/build:/usr/share/nginx/html:ro" \
+		--volume "$PWD/.svelte-kit/redirects.conf:/etc/nginx/redirects.conf:ro" demo-app)
+	trap 'docker rm --force "$container"' EXIT
+	export SITE_BASE_URL=http://127.0.0.1:3000
+	curl --retry 10 --retry-connrefused --fail --silent --show-error "$SITE_BASE_URL/" >/dev/null
+fi
+npm run test:browser
+sh "$fixture/missing.sh" .

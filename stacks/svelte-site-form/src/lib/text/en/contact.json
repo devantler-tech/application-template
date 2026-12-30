@@ -1,0 +1,20 @@
+{
+  "slug": "contact",
+  "menu": "Contact",
+  "title": "Contact Placeholder",
+  "description": "Placeholder: Say how a customer can reach you, and how soon you answer when somebody writes.",
+  "intro": "Placeholder: Say what a message should tell you, and how soon you answer.",
+  "name": "Name",
+  "email": "Email address",
+  "text": "Message",
+  "send": "Send message",
+  "sent": "Thank you for your message. It has been sent.",
+  "check": "The message has not been sent yet. Correct the marked fields.",
+  "failed": "The message was not sent. Your text is still here. Try again in a moment, or write to",
+  "subject": "Message from the website",
+  "byEmail": "You can also write to",
+  "privacy": "How we look after your details",
+  "wrongName": "Write your name, with 100 characters at most.",
+  "wrongEmail": "Write an email address we can answer.",
+  "wrongText": "Write a message of 5,000 characters at most."
+}

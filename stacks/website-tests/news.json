@@ -1,0 +1,24 @@
+[
+  {
+    "id": "bread",
+    "date": "2026-03-05",
+    "picture": "/nyheder/bread.png",
+    "texts": {
+      "da": {
+        "title": "Frisk brød",
+        "text": "Vi åbner klokken syv.",
+        "picture": "Brød på hylden"
+      },
+      "en": {
+        "title": "Fresh bread",
+        "text": "We open at seven.",
+        "picture": "Bread on the shelf"
+      },
+      "de": {
+        "title": "Frisches Brot",
+        "text": "Wir öffnen um sieben.",
+        "picture": "Brot im Regal"
+      }
+    }
+  }
+]

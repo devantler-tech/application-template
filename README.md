@@ -16,6 +16,7 @@ flowchart LR
     template[application-template] --> scaffold["scripts/scaffold.sh &lt;stack&gt; [--tenancy]"]
     scaffold --> go[Go service]
     scaffold --> job[Scheduled Go job]
+    scaffold --> invoices[Scheduled e-conomic drafts]
     scaffold --> dotnet[.NET service]
     scaffold --> svelte[SvelteKit app]
     scaffold --> entries[SvelteKit registrations]
@@ -25,7 +26,7 @@ flowchart LR
     scaffold --> shop[Website with Stripe Checkout]
     scaffold --> none[Your own stack]
     scaffold --> manifests[Manifests only]
-    go & job & dotnet & svelte & entries & accounts & site & form & shop & none --> tenancy{--tenancy?}
+    go & job & invoices & dotnet & svelte & entries & accounts & site & form & shop & none --> tenancy{--tenancy?}
     tenancy -- yes --> tenant[Platform tenant: deploy/, signed image and manifests, delivery gates]
     tenancy -- no --> app[Application: CI and releases only]
     manifests --> mtenant[Platform tenant: deploy/, signed manifests, delivery gates]
@@ -37,11 +38,12 @@ flowchart LR
 |---|---|
 | `go` | A Go `net/http` server with OpenFeature feature flags, table-driven tests, golangci-lint v2 and the shared Go validator in CI |
 | `go-job` | A one-shot Go integration with retry and duplicate-prevention tests. With `--tenancy`, runs as a Kubernetes CronJob |
+| `go-job-economic` | A scheduled Go job that turns Danish orders into draft invoices in e-conomic. It runs locally with a made-up shop and a fake e-conomic |
 | `dotnet` | An ASP.NET Core minimal API on .NET 11 with OpenFeature, xUnit v3 tests and warnings-as-errors analyzers, built and tested in CI |
 | `svelte` | A SvelteKit 3 and Svelte 5 app on Node 26 with `adapter-node`, OpenFeature, Vitest, svelte-check and ESLint |
 | `svelte-entries` | A SvelteKit registration form, password-protected team list, CSV export and PostgreSQL retention |
 | `svelte-accounts` | Email codes, personal accounts and a private note in PostgreSQL. The owner can close an account or sign someone out everywhere |
-| `svelte-site` | A SvelteKit website in Danish and English, built to finished files and served by nginx with security headers. CI checks accessibility, weight, loading time, dead links and leftover placeholders on every page |
+| `svelte-site` | A SvelteKit website in one or more languages (Danish and English by default), built to finished files and served by nginx with security headers. CI checks accessibility, weight, loading time, dead links and leftover placeholders on every page |
 | `svelte-site-form` | The same website, served by Node, with a contact form that sends messages to one mailbox and works without scripts. CI tests the form as a visitor uses it |
 | `svelte-site-payments` | The website with a contact form and a few fixed-price products. Buyers pay on Stripe’s page and the owner gets an email |
 | `none` | A placeholder CI job for a stack you bring yourself; with `--tenancy` also a placeholder Dockerfile, otherwise you add your own build files |
@@ -96,6 +98,11 @@ in a fresh copy. The demo logs `transfer complete` with `records=1` and exits.
 Add `--tenancy` to the scaffold command to render the CronJob with
 `kubectl kustomize deploy/`. The scaffolded copy includes a guide in
 `docs/SCHEDULED-JOBS.md`.
+
+To try draft invoices in another fresh copy, leave both keys unset.
+Run `sh scripts/scaffold.sh go-job-economic`, then `go test ./...` and `go run .`.
+The job makes one draft in memory. Read `docs/SCHEDULED-JOBS.md` before connecting
+an agreement. Both job starters accept `--tenancy`.
 
 To start a registration app, choose `scripts/scaffold.sh svelte-entries`. The
 scaffolded guide in `docs/REGISTRATIONS.md` covers the local database, start command,

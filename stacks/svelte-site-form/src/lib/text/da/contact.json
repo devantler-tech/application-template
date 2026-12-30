@@ -1,0 +1,20 @@
+{
+  "slug": "kontakt",
+  "menu": "Kontakt",
+  "title": "Kontakt Pladsholder",
+  "description": "Pladsholder: Skriv, hvordan kunden får fat i jer, og hvor hurtigt I svarer på en henvendelse.",
+  "intro": "Pladsholder: Skriv, hvad en besked gerne må fortælle, og hvor hurtigt I svarer.",
+  "name": "Navn",
+  "email": "Mailadresse",
+  "text": "Besked",
+  "send": "Send besked",
+  "sent": "Tak for din besked. Den er sendt.",
+  "check": "Beskeden er ikke sendt endnu. Ret de markerede felter.",
+  "failed": "Beskeden blev ikke sendt. Din tekst står her stadig. Prøv igen om lidt, eller skriv til",
+  "subject": "Besked fra hjemmesiden",
+  "byEmail": "Du kan også skrive til",
+  "privacy": "Sådan passer vi på dine oplysninger",
+  "wrongName": "Skriv dit navn med højst 100 tegn.",
+  "wrongEmail": "Skriv en mailadresse, vi kan svare på.",
+  "wrongText": "Skriv en besked på højst 5.000 tegn."
+}

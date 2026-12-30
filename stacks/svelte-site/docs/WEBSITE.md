@@ -1,6 +1,8 @@
 # Website starter
 
-A website in Danish and English, built to finished files. It has a front page, a contact page and a
+The site starts in Danish and English. [Tilføj et sprog](#tilføj-et-sprog) · [Add a language](#add-a-language)
+
+It has a front page, a contact page and a
 page about privacy. Every text you must write yourself says `Pladsholder` or `Placeholder`.
 
 ## See it
@@ -16,9 +18,9 @@ Already have a website? [Move its text, photos and old addresses](MOVE.md) with 
 
 ## What to replace first
 
-1. **The company and the address of the site:** `src/lib/site.ts`. It also holds the title, the
-   description and the address of each page in both languages.
-2. **The texts:** `src/lib/pages/`. Each file holds one page in both languages.
+1. Set the company details and the site address in `src/lib/site.ts`.
+2. Edit the words in `src/lib/text/da/` and `src/lib/text/en/`. Each page has one file with its text,
+   title, description and menu label. The layout is in `src/lib/pages/`.
 3. **The privacy page:** say what you really keep, why, for how long and who else sees it. If you add a
    form, statistics, a video or a map, change the page in the same pull request.
 4. **The look:** `src/app.css` and `static/favicon.svg`.
@@ -33,16 +35,48 @@ there. Its pages then ask not to be shown in search results.
 
 Once the site is live, use `npm run register` to [register it with Google and Bing](REGISTER.md).
 
-**In Danish only:** take `'en'` out of `languages` in `src/lib/site.ts`. The English pages, the links to them and their
-place in the sitemap are then gone, and posts and opening hours need no English text. The English texts that are left
-in the files are never published. The site is a finished one-language site without deleting them.
+## Tilføj et sprog
 
-For news, see [the news section](NEWS.md), and for opening hours, see [their page](HOURS.md).
+Det gælder hjemmesiden, formularen og butikken. `svelte-accounts` har sine egne sider på dansk og engelsk.
 
-To add another page, give it a name and texts in
-`src/lib/site.ts`, write it in `src/lib/pages/`, and add it
-to `contents` in `src/routes/[...path]/+page.svelte`. The menu, the sitemap and the tests follow. The privacy page is
-the only one that stands at the bottom of every page instead of in the menu.
+Kun dansk? Skriv `export const languages = ['da'] as const;` i `src/lib/text.ts`. Lad de andre filer ligge.
+
+1. Kopiér `src/lib/text/en/` til en mappe med den nye sprogkode under `src/lib/text/`.
+2. Sæt teksterne ind. Behold navnene til venstre. I `site.json` skriver du sprogets navn og vælger
+   format for datoer og tal i `locale`, fx `en-GB`. Skriv sidens korte adresse i `slug`, fx `contact`.
+   Tjek også svar fra formularen og butikkens varer og vilkår, hvis du har dem.
+3. Tilføj teksten til hver nyhed, hvert billede og hver særlig åbningsdag i `news.json` og `hours.json`
+   i `src/lib/`. Henter du dem med `npm run news`, så ret dem ved kilden.
+4. Føj sprogkoden til `languages` i `src/lib/text.ts`. Det første sprog har forsiden på `/`.
+   De andre får hver sin adresse, fx `/en/`. Kør tjekket nedenfor. Mangler en tekst, får du sidens navn og sproget.
+
+Med færdige tekster tog det ca. ét minut at tilføje et tredje sprog og bygge en side med butik.
+
+## Add a language
+
+These steps cover the website, form and shop. The separate `svelte-accounts` starter keeps its own Danish and English pages.
+
+For Danish only, set `export const languages = ['da'] as const;` in `src/lib/text.ts`. Leave the other files in place.
+
+1. Copy `src/lib/text/en/` beside itself. Name the new folder after the language code.
+2. Replace the words on the right. Keep the keys on the left. In `site.json`, set the language name
+   and the `locale` for dates and numbers, such as `en-GB`. Use a short `slug` like `contact` for each
+   page except the front page. Include form replies and shop products and terms if present.
+3. Add each post, picture description and special day's reason under the new code in `src/lib/news.json`
+   and `src/lib/hours.json`. If you fetch [news](NEWS.md) and [hours](HOURS.md), update the source first.
+4. Add the code to `languages` in `src/lib/text.ts`. The first language uses `/`. The rest get a prefix,
+   such as `/en/`. Run the checks below. A missing text stops the build and names the page and language.
+
+```sh
+npm run check && npm test && npm run build && npm run test:browser
+```
+
+One timed run took 60 seconds to copy ready translations, add the code and build a shop with a form,
+news and hours. Packages were installed. Translation, browser checks and publishing came separately.
+
+To add a page, register its name and required words in `src/lib/site.ts`, add a JSON file in each
+language folder and write the page in `src/lib/pages/`. Add it to `contents` in
+`src/routes/[...path]/+page.svelte`. The menu, sitemap and tests follow. Privacy stays in the footer.
 
 ## Look at every page
 
@@ -74,7 +108,7 @@ customer who wants to host it.
 
 | Check | Fails when | Where to change the limit |
 |---|---|---|
-| `npm run build` | A link inside the site leads nowhere | |
+| `npm run build` | A text is missing or a link inside the site leads nowhere | |
 | `npm test` | Two pages share an address or a title, or a text is too long for a search result. Also when a post or the opening hours can't be right | `src/lib/site.test.ts` |
 | `npm run test:browser` | A page breaks an accessibility rule, scrolls sideways, loads more than 300 kB or 15 files, shows its main content later than 2.5 seconds on a slow phone, sets a cookie or uses an outside service. Also when a page has no title, text or picture for sharing, or the picture has the wrong size | `limits` in `e2e/site.spec.ts` |
 

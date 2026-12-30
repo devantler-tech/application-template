@@ -1,12 +1,13 @@
 #!/usr/bin/env sh
 # scaffold.sh — turn a repository created from this template into your application.
 #
-# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-accounts|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]
+# Usage: scripts/scaffold.sh <go|go-job|go-job-economic|dotnet|svelte|svelte-entries|svelte-accounts|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]
 #
 #   go, dotnet, svelte
 #               lay that stack's source, tests, lint config, Dockerfile and CI job
 #               over the template, from stacks/<stack>/.
 #   go-job      a Go job that runs once; --tenancy schedules it as a CronJob.
+#   go-job-economic  the scheduled Go job with draft invoices in e-conomic.
 #   svelte-entries  a SvelteKit registration form, team list and CSV export.
 #   svelte-accounts  a SvelteKit app with email sign-in and a private page for each user.
 #   svelte-site     a SvelteKit website in Danish and English, built to finished files.
@@ -35,7 +36,7 @@ fail() {
 }
 
 usage() {
-	sed -n '4,22p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
+	sed -n '4,23p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
 }
 
 stack=''
@@ -66,9 +67,9 @@ if [ -z "$stack" ]; then
 	exit 1
 fi
 case $stack in
-go | go-job | dotnet | svelte | svelte-entries | svelte-accounts | svelte-site | svelte-site-form | svelte-site-payments | none) ;;
+go | go-job | go-job-economic | dotnet | svelte | svelte-entries | svelte-accounts | svelte-site | svelte-site-form | svelte-site-payments | none) ;;
 manifests) tenancy=1 ;;
-*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-accounts, svelte-site, svelte-site-form, svelte-site-payments, none or manifests" ;;
+*) fail "unknown stack '$stack': choose go, go-job, go-job-economic, dotnet, svelte, svelte-entries, svelte-accounts, svelte-site, svelte-site-form, svelte-site-payments, none or manifests" ;;
 esac
 
 name=${name:-$(basename -- "$repo_root")}
@@ -84,7 +85,8 @@ if [ "$one_line" -eq 0 ] || [ "${#name}" -gt 63 ] ||
 	! printf '%s' "$name" | grep -Eq '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'; then
 	fail "'$name' is not a valid DNS-1123 label (at most 63 lower-case alphanumerics and '-', starting and ending alphanumeric); pass a name, e.g. scripts/scaffold.sh $stack my-app"
 fi
-if [ "$stack" = go-job ] && [ "$tenancy" -eq 1 ] && [ "${#name}" -gt 52 ]; then
+if { [ "$stack" = go-job ] || [ "$stack" = go-job-economic ]; } &&
+	[ "$tenancy" -eq 1 ] && [ "${#name}" -gt 52 ]; then
 	fail "'$name' is too long for a CronJob name (at most 52 characters)"
 fi
 
@@ -178,7 +180,7 @@ trap 'rm -rf "$work"' EXIT
 # --- 1. The stack -----------------------------------------------------------
 package_stack=$stack
 case "$stack" in
-go-job)
+go-job | go-job-economic)
 	package_stack=go
 	rm -r deploy
 	;;
@@ -231,6 +233,7 @@ else
 	if [ "$stack" = svelte-site-payments ]; then source_dir=stacks/svelte-site-form; fi
 	stack_ignore=$source_dir/.gitignore
 	case $stack in
+	go-job-economic) cp -R stacks/go-job/Dockerfile stacks/go-job/deploy . ;;
 	svelte-entries) copy_stack_files stacks/svelte ;;
 	svelte-accounts)
 		copy_stack_files stacks/svelte
@@ -273,8 +276,8 @@ else
 import { shop } from './shop.ts';
 s/'contact' | 'privacy'/'shop' | 'contact' | 'privacy'/
 s/'contact', 'privacy'/'shop', 'contact', 'privacy'/
-s/^	front: {/	shop,\\
-	front: {/" src/lib/site.ts
+s/^	front: page/	shop,\\
+	front: page/" src/lib/site.ts
 		substitute "1a\\
 	import Shop from '#lib/pages/Shop.svelte';
 s/{ front: Front,/{ shop: Shop, front: Front,/" 'src/routes/[...path]/+page.svelte'
@@ -308,7 +311,7 @@ s/{ front: Front,/{ shop: Shop, front: Front,/" 'src/routes/[...path]/+page.svel
 			go.mod main.go .golangci.yml internal/server/server.go internal/server/server_test.go \
 			internal/featureflag/featureflag.go internal/featureflag/featureflag_test.go
 		;;
-	go-job)
+	go-job | go-job-economic)
 		cp stacks/go/.golangci.yml .golangci.yml
 		substitute "s#github\\.com/devantler-tech/app\$#github.com/devantler-tech/$name#" go.mod .golangci.yml
 		;;
