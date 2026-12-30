@@ -35,6 +35,7 @@ jobs:
           - svelte-entries
           - svelte-site
           - svelte-site-form
+          - svelte-site-payments
           - none
           - manifests
     steps:
@@ -55,6 +56,7 @@ jobs:
           mkdir -p "${APP}"
           git archive HEAD | tar -x -C "${APP}"
           sh "${APP}/scripts/scaffold.sh" "${STACK}" --tenancy demo-app
+          if [ "${STACK}" = svelte-site-payments ]; then sh stacks/svelte-site-payments.test.sh "${APP}"; fi
           # A repository, as the application would be: MegaLinter reads .gitignore through git.
           git -C "${APP}" init -q
           git -C "${APP}" add -A
@@ -141,6 +143,7 @@ jobs:
           mkdir -p "${plain}"
           git archive HEAD | tar -x -C "${plain}"
           sh "${plain}/scripts/scaffold.sh" "${STACK}" demo-app
+          if [ "${STACK}" = svelte-site-payments ]; then sh stacks/svelte-site-payments.test.sh "${plain}"; fi
           cd "${plain}"
           npm ci
           npm run build
@@ -242,6 +245,7 @@ jobs:
               --user "${user}" --cap-drop ALL --security-opt no-new-privileges \
               --network host --env ORIGIN="${SITE_BASE_URL}" --env AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2525 \
               --env AWS_REGION=eu-central-1 --env AWS_ACCESS_KEY_ID=test --env AWS_SECRET_ACCESS_KEY=test \
+              --env STRIPE_KEY=rk_test_local --env STRIPE_WEBHOOK_SECRET=whsec_local \
               --env CONTACT_TO=mailbox@example.invalid --env CONTACT_PROJECT=corner-bakery demo-app
             for _ in $(seq 1 30); do
               ! curl --fail --silent "${SITE_BASE_URL}/" >/dev/null || break
@@ -354,6 +358,8 @@ jobs:
           }
       # Two commands for somebody who makes a website: a look at every page, and the picture for sharing.
       - name: 📸 Make the pictures of the website
+        env:
+          STACK: ${{ matrix.stack }}
         if: startsWith(matrix.stack, 'svelte-site')
         working-directory: ${{ env.APP }}
         run: |
@@ -384,9 +390,12 @@ jobs:
             [ "$(find look -name '*.png' -size +0 -newer "${RUNNER_TEMP}/start" | wc -l)" -eq "$((2 * ($1 + 1)))" ]
             [ "$(grep -oE 'src="[^"]+"' look/index.html | sort -u | wc -l)" -eq "$((2 * ($1 + 1)))" ]
           }
-          expect_every_page 6
+          pages=3
+          picture=pladsholder.png
+          if [ "${STACK}" = svelte-site-payments ]; then pages=4; picture=bageri.png; fi
+          expect_every_page "$((2 * pages))"
           sed -i "s/^export const languages: readonly Language\[\] = .*/export const languages: readonly Language[] = ['da'];/" src/lib/site.ts
-          expect_every_page 3
+          expect_every_page "${pages}"
           restore
           printf 'main { background: url(/missing.png); }\n' >>src/app.css
           expect_failure look 'Error: the page misses a file'
@@ -394,8 +403,8 @@ jobs:
           npm run share | tee "${RUNNER_TEMP}/pictures.log"
           grep -F 'The front page has no photo' "${RUNNER_TEMP}/pictures.log"
           file static/share.jpg | grep -F 1200x630
-          echo '<img src="/pladsholder.png" alt="Butikken">' >>src/lib/pages/Front.svelte
-          sed -i "s|'/pladsholder.png'|'/share.jpg'|" src/lib/site.ts
+          printf '<img src="/%s" alt="Butikken">\n' "${picture}" >>src/lib/pages/Front.svelte
+          sed -i "s|'/${picture}'|'/share.jpg'|" src/lib/site.ts
           npm run share | tee "${RUNNER_TEMP}/pictures.log"
           grep -Fx 'Made static/share.jpg.' "${RUNNER_TEMP}/pictures.log"
           if grep -F 'has no photo' "${RUNNER_TEMP}/pictures.log"; then exit 1; fi

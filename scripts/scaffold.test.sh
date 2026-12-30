@@ -341,6 +341,36 @@ check_svelte_site_form() {
 	true
 }
 
+check_svelte_site_payments() {
+	dir=$1
+	check_svelte "$dir"
+	for path in docs/CONTACT-FORM.md docs/PAYMENTS.md src/lib/shop.ts src/lib/pages/Shop.svelte \
+		src/lib/server/contact.ts src/lib/server/payments.ts src/routes/stripe/+server.ts \
+		e2e/contact.spec.ts e2e/payments.spec.ts server.js; do
+		[ -f "$dir/$path" ] || fail "$label: $path is missing"
+	done
+	yq -e '.jobs.stack.steps[] | select((.run // "") | contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
+		fail "$label: CI does not test the shop in a browser"
+	if [ -d "$dir/deploy" ]; then
+		kubectl kustomize "$dir/deploy" >"$work/shop.yaml"
+		kinds=$(yq eval-all '[.kind] | sort | join(",")' "$work/shop.yaml")
+		[ "$kinds" = CiliumNetworkPolicy,Deployment,ExternalSecret,HTTPRoute,PodDisruptionBudget,SecretStore,Service,ServiceAccount ] ||
+			fail "$label: the shop needs mail and two secrets, no database, but deploy/ has $kinds"
+		yq eval-all -o=json '[.]' "$work/shop.yaml" >"$work/shop.json"
+		jq -e 'map(select(.kind == "Deployment"))[0].spec.template.spec |
+			.serviceAccountName == "mail-sender" and
+			([.containers[0].env[].valueFrom.secretKeyRef | select(.name == "demo-app-secrets") | .key] |
+			sort) == ["STRIPE_KEY", "STRIPE_WEBHOOK_SECRET"]' "$work/shop.json" >/dev/null ||
+			fail "$label: the shop needs the mail sender and both Stripe secrets"
+		jq -e '[.[] | select(.kind == "ExternalSecret") | .spec.data[] | select(.remoteRef.key == "apps/demo-app/config") |
+			.secretKey] | sort == ["STRIPE_KEY", "STRIPE_WEBHOOK_SECRET"]' "$work/shop.json" >/dev/null ||
+			fail "$label: the keys must come from the tenant"
+		jq -e '[.[] | select(.kind == "CiliumNetworkPolicy") | .spec.egress[]] ==
+			[{"toFQDNs":[{"matchName":"api.stripe.com"}],"toPorts":[{"ports":[{"port":"443","protocol":"TCP"}]}]}]' \
+			"$work/shop.json" >/dev/null || fail "$label: only Stripe HTTPS needs a new outbound rule"
+	fi
+}
+
 check_none() {
 	dir=$1
 	[ "$(yq eval '.jobs.stack.name' "$dir/.github/workflows/ci.yaml")" = Stack ] ||
@@ -377,7 +407,7 @@ check_manifests() {
 		"$repo_root/docs/REFERENCE.md" || fail "$label: the scaffolded CI breaks the tenant CI contract"
 }
 
-for stack in go go-job dotnet svelte svelte-entries svelte-site svelte-site-form none; do
+for stack in go go-job dotnet svelte svelte-entries svelte-site svelte-site-form svelte-site-payments none; do
 	for mode in tenancy plain; do
 		label="$stack/$mode"
 		dir=$work/$stack-$mode/demo-app
@@ -397,6 +427,7 @@ for stack in go go-job dotnet svelte svelte-entries svelte-site svelte-site-form
 		svelte-entries) check_svelte_entries "$dir" ;;
 		svelte-site) check_svelte_site "$dir" ;;
 		svelte-site-form) check_svelte_site_form "$dir" ;;
+		svelte-site-payments) check_svelte_site_payments "$dir" ;;
 		*) "check_$stack" "$dir" ;;
 		esac
 		echo "ok: $label"
@@ -499,4 +530,4 @@ fi
 grep -q 'already scaffolded' "$work/out" || fail "a second run was refused for the wrong reason"
 echo "ok: refuses a second run"
 
-echo "PASS: scaffold (15 combinations, explicit name and refusals)"
+echo "PASS: scaffold (17 combinations, explicit name and refusals)"

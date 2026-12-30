@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # scaffold.sh — turn a repository created from this template into your application.
 #
-# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|svelte-site-form|none|manifests> [--tenancy] [name]
+# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]
 #
 #   go, dotnet, svelte
 #               lay that stack's source, tests, lint config, Dockerfile and CI job
@@ -10,6 +10,7 @@
 #   svelte-entries  a SvelteKit registration form, team list and CSV export.
 #   svelte-site     a SvelteKit website in Danish and English, built to finished files.
 #   svelte-site-form  the same website, with a contact form that sends mail.
+#   svelte-site-payments  the website with a form and fixed prices paid through Stripe Checkout.
 #   none        keep the placeholder CI job and Dockerfile and bring your own stack.
 #   manifests   a platform tenant with no image that publishes only deploy/, such as
 #               Crossplane managed resources. It implies --tenancy.
@@ -33,7 +34,7 @@ fail() {
 }
 
 usage() {
-	sed -n '4,19p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
+	sed -n '4,21p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
 }
 
 stack=''
@@ -64,9 +65,9 @@ if [ -z "$stack" ]; then
 	exit 1
 fi
 case $stack in
-go | go-job | dotnet | svelte | svelte-entries | svelte-site | svelte-site-form | none) ;;
+go | go-job | dotnet | svelte | svelte-entries | svelte-site | svelte-site-form | svelte-site-payments | none) ;;
 manifests) tenancy=1 ;;
-*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-site, svelte-site-form, none or manifests" ;;
+*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-site, svelte-site-form, svelte-site-payments, none or manifests" ;;
 esac
 
 name=${name:-$(basename -- "$repo_root")}
@@ -180,7 +181,7 @@ go-job)
 	package_stack=go
 	rm -r deploy
 	;;
-svelte-entries | svelte-site | svelte-site-form) package_stack=svelte ;;
+svelte-entries | svelte-site | svelte-site-form | svelte-site-payments) package_stack=svelte ;;
 esac
 
 copy_stack_files() (
@@ -217,12 +218,14 @@ EOF
 	replace stack AGENTS.md "$work/agents-stack.md"
 else
 	source_dir=stacks/$stack
+	# Payments use the form's packages, browser steps, instructions and ignore list.
+	if [ "$stack" = svelte-site-payments ]; then source_dir=stacks/svelte-site-form; fi
 	case $stack in
 	svelte-entries) copy_stack_files stacks/svelte ;;
-	svelte-site | svelte-site-form)
+	svelte-site | svelte-site-form | svelte-site-payments)
 		copy_stack_files stacks/svelte
 		rm -r src/routes src/lib/server
-		if [ "$stack" = svelte-site-form ]; then
+		if [ "$source_dir" = stacks/svelte-site-form ]; then
 			copy_stack_files stacks/svelte-site
 			rm nginx.conf
 			cp stacks/svelte/Dockerfile Dockerfile
@@ -232,6 +235,23 @@ else
 		;;
 	esac
 	copy_stack_files "$source_dir"
+	if [ "$stack" = svelte-site-payments ]; then
+		copy_stack_files stacks/svelte-site-payments
+		# Register the extra page with the menu, sitemap and tests. Both forms run on the server.
+		substitute "1i\\
+import { shop } from './shop.ts';
+s/'contact' | 'privacy'/'shop' | 'contact' | 'privacy'/
+s/'contact', 'privacy'/'shop', 'contact', 'privacy'/
+s/^	front: {/	shop,\\
+	front: {/" src/lib/site.ts
+		substitute "1a\\
+	import Shop from '#lib/pages/Shop.svelte';
+s/{ front: Front,/{ shop: Shop, front: Front,/" 'src/routes/[...path]/+page.svelte'
+		substitute "s/^\/\/ The contact page.*/\/\/ Both forms answer on the server./; s/id !== 'contact'/id !== 'contact' \\&\\& id !== 'shop'/" 'src/routes/[...path]/+page.ts'
+		cp 'src/routes/[...path=contact]/+page.svelte' 'src/routes/[...path=shop]/+page.svelte'
+		substitute 's/"build": "vite build"/"build": "node check-shop.mjs \&\& vite build"/; s/PORT=4173 /STRIPE_KEY=rk_test_local STRIPE_WEBHOOK_SECRET=whsec_local PORT=4173 /' package.json
+		printf '\n.env\n.env.*\n' >>.dockerignore
+	fi
 
 	# The stack's CI job is everything after `jobs:` in its ci-job.yaml.
 	awk 'found { print } /^jobs:$/ { found = 1 }' "stacks/$package_stack/.github/workflows/ci-job.yaml" >"$work/job.yaml"
@@ -239,6 +259,10 @@ else
 	replace stack "$ci" "$work/job.yaml"
 	# Insert the fragment body under the existing Stack heading.
 	tail -n +3 "$source_dir/AGENTS.fragment.md" >"$work/agents-stack.md"
+	if [ "$stack" = svelte-site-payments ]; then
+		substitute 's/except the contact page/except the contact and shop pages/' "$work/agents-stack.md"
+		echo 'See [payments](docs/PAYMENTS.md) before building the shop or changing its prices.' >>"$work/agents-stack.md"
+	fi
 	replace stack AGENTS.md "$work/agents-stack.md"
 	if [ -f "$source_dir/.gitignore" ]; then
 		{
@@ -278,7 +302,7 @@ else
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#; s#<title>app</title>#<title>$name</title>#; s#flagDomain = 'app'#flagDomain = '$name'#" \
 			package.json package-lock.json src/routes/+page.svelte src/lib/server/flags.ts
 		;;
-	svelte-entries | svelte-site | svelte-site-form)
+	svelte-entries | svelte-site | svelte-site-form | svelte-site-payments)
 		rm -f src/lib/server/flags.ts src/lib/server/flags.test.ts
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#" package.json package-lock.json
 		;;
@@ -330,18 +354,40 @@ EOF
 		# A website of finished files needs no database and no secrets, and a form sends its mail without a password.
 		backing=keep
 		case $stack in
-		svelte-site | svelte-site-form)
+		svelte-site | svelte-site-form | svelte-site-payments)
 			backing=drop
-			rm deploy/cluster.yaml deploy/secretstore.yaml deploy/externalsecret.yaml
+			rm deploy/cluster.yaml
+			if [ "$stack" = svelte-site-payments ]; then
+				printf '  - secretstore.yaml\n  - externalsecret.yaml\n' >>deploy/kustomization.yaml
+			else
+				rm deploy/secretstore.yaml deploy/externalsecret.yaml
+			fi
 			;;
 		esac
-		if [ "$stack" = svelte-site-form ]; then
+		if [ "$stack" = svelte-site-form ] || [ "$stack" = svelte-site-payments ]; then
 			cat >>deploy/kustomization.yaml <<'EOF'
   - serviceaccount.yaml # signs in to send mail, see docs/CONTACT-FORM.md
 patches:
   - path: contact-form-patch.yaml
     target:
       kind: Deployment
+EOF
+		fi
+		if [ "$stack" = svelte-site-payments ]; then
+			cat >>deploy/kustomization.yaml <<'EOF'
+  - path: payments-patch.yaml
+    target:
+      kind: Deployment
+EOF
+			# The mail sender's platform rule already lets Cilium see this pod's DNS lookups.
+			cat >>deploy/networkpolicy.yaml <<'EOF'
+  egress:
+    - toFQDNs:
+        - matchName: api.stripe.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
 EOF
 		fi
 		for file in deploy/kustomization.yaml deploy/networkpolicy.yaml deploy/deployment.yaml; do
