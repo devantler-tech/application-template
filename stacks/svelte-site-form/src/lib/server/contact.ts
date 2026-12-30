@@ -43,14 +43,16 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 
 /** Only the site's declared mailbox can receive mail. Keep visitor data out of error reports. */
 export async function sendMail(subject: string, text: string, replyTo?: { name: string; address: string }): Promise<boolean> {
-	if (SMTP_URL && (!address.test(SMTP_FROM) || !address.test(CONTACT_TO))) {
-		if (replyTo) console.error('Mail delivery failed', 'Invalid SMTP mailbox');
-		return false;
-	}
+	const message = { to: CONTACT_TO, subject, text, replyTo };
 	// Opening the contact page needs no mail libraries.
+	if (SMTP_URL) {
+		if (!address.test(SMTP_FROM) || !address.test(CONTACT_TO)) {
+			if (replyTo) console.error('Mail delivery failed', 'Invalid SMTP mailbox');
+			return false;
+		}
+		const { sendViaSMTP } = await import('./smtp.js');
+		return sendViaSMTP({ ...message, from: { name: siteName, address: SMTP_FROM } }, SMTP_URL, !replyTo);
+	}
 	const { sendMail: deliver } = await import('./mail.js');
-	return deliver({
-		from: siteName, to: CONTACT_TO, subject, text, replyTo, silent: !replyTo,
-		smtp: SMTP_URL ? { url: SMTP_URL, from: SMTP_FROM } : undefined
-	});
+	return deliver({ ...message, from: siteName, silent: !replyTo });
 }
