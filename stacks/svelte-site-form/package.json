@@ -25,7 +25,7 @@
     "test:browser": "playwright test",
     "look": "npm run build && playwright test --config pictures.config.ts e2e/look.ts",
     "share": "npm run build && playwright test --config pictures.config.ts --project=computer e2e/share.ts",
-    "serve:test": "PORT=4173 ORIGIN=http://127.0.0.1:4173 CONTACT_TO=mailbox@example.invalid CONTACT_PROJECT=corner-bakery AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2525 AWS_REGION=eu-central-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test node server.js",
+    "serve:test": "PORT=4173 ORIGIN=http://127.0.0.1:4173 CONTACT_TO=mailbox@example.invalid CONTACT_PROJECT=corner-bakery SMTP_URL=${CONTACT_TEST_SMTP:+smtp://127.0.0.1:2525} SMTP_FROM=relay@example.invalid AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2525 AWS_REGION=eu-central-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test node server.js",
     "start": "node server.js"
   },
   "dependencies": {

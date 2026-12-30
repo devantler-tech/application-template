@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMailServer } from '../../../e2e/mail-server.js';
+import { startSmtpServer } from '../../../e2e/smtp-server.js';
 import { checkMessage, hourlyLimit, longest } from './contact.js';
 
 const settings = vi.hoisted(() => ({
 	CONTACT_TO: 'mailbox@example.invalid',
-	CONTACT_PROJECT: 'corner-bakery'
+	CONTACT_PROJECT: 'corner-bakery',
+	SMTP_URL: '',
+	SMTP_FROM: ''
 }));
 vi.mock('$app/env/private', () => settings);
 
@@ -68,6 +71,55 @@ describe('a message', () => {
 		expect(mail.mails).toHaveLength(hourlyLimit);
 		vi.setSystemTime(60 * 60 * 1000);
 		expect(await send()).toBe(true);
+	});
+});
+
+describe('with a local SMTP relay', () => {
+	let relay: Awaited<ReturnType<typeof startSmtpServer>>;
+	let smtpUrl: string;
+	const sender = 'relay@example.invalid';
+
+	beforeEach(async () => {
+		relay = await startSmtpServer();
+		smtpUrl = `smtp://127.0.0.1:${relay.port}`;
+		vi.doMock('$app/env/private', () => ({ ...settings, SMTP_URL: smtpUrl, SMTP_FROM: sender }));
+	});
+
+	afterEach(async () => {
+		vi.doMock('$app/env/private', () => settings);
+		await relay.stop();
+	});
+
+	it('uses the configured sender and keeps the visitor as the reply address', async () => {
+		expect(await send()).toBe(true);
+		expect(mail.mails).toHaveLength(0);
+		expect(relay.mails).toHaveLength(1);
+		expect(relay.mails[0]).toMatchObject({ from: sender, to: [settings.CONTACT_TO] });
+		expect(relay.mails[0].content).toMatch(/^From: .*<relay@example\.invalid>\r?$/m);
+		expect(relay.mails[0].content).toMatch(/^Reply-To: .*<aase@example\.invalid>\r?$/m);
+		expect(relay.mails[0].content).toContain('Hvad koster det?');
+	});
+
+	it('reports refusal without leaking relay diagnostics or trying SES', async () => {
+		relay.refuse = true;
+		expect(await send()).toBe(false);
+		expect(relay.attempts).toBe(1);
+		expect(relay.mails).toHaveLength(0);
+		expect(mail.mails).toHaveLength(0);
+		expect(console.error).toHaveBeenCalled();
+		const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+		for (const part of [message.name, message.email, 'koster', settings.CONTACT_TO, sender, smtpUrl]) {
+			expect(logged).not.toContain(part);
+		}
+	});
+
+	it('requires TLS before signing in to an SMTP relay', async () => {
+		const endpoint = new URL(smtpUrl);
+		endpoint.username = 'loopback-fixture';
+		vi.doMock('$app/env/private', () => ({ ...settings, SMTP_URL: endpoint.href, SMTP_FROM: sender }));
+		expect(await send()).toBe(false);
+		expect(relay.attempts).toBe(0);
+		expect(mail.mails).toHaveLength(0);
 	});
 });
 
