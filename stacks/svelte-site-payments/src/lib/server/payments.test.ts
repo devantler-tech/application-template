@@ -6,6 +6,7 @@ import { products } from '../shop.js';
 
 vi.mock('$app/env/private', () => ({
 	CONTACT_TO: 'mailbox@example.invalid', CONTACT_PROJECT: 'corner-bakery',
+	SMTP_URL: '', SMTP_FROM: '',
 	STRIPE_KEY: 'rk_test_local', STRIPE_WEBHOOK_SECRET: 'whsec_local'
 }));
 
