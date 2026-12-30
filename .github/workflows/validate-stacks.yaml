@@ -222,6 +222,7 @@ jobs:
         run: |
           set -eu
           npm exec -- playwright install --with-deps chromium
+          node --test scripts/photo.test.mjs
           # The browser tests run a stand-in for Amazon on this machine, so the site with a form uses its network.
           for user in 1000:1000 54321:54321; do
             docker run --detach --name demo-app --read-only --tmpfs /tmp \

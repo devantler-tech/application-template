@@ -17,6 +17,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
+    "photo": "node scripts/photo.mjs",
     "news": "node src/lib/fetch-news.ts",
     "test:browser": "playwright test",
     "look": "npm run build && playwright test --config pictures.config.ts e2e/look.ts",

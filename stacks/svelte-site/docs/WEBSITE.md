@@ -84,3 +84,15 @@ errors would stop your release.
   in the `Content-Security-Policy` in `nginx.conf`.
 - **Fonts and pictures:** keep them in `static/` or import them, so that nothing comes from an outside
   service. The security headers block the rest.
+
+## Prepare a photo
+
+Install the browser once with `npm exec -- playwright install chromium`. From the site directory, run:
+
+```sh
+npm run photo -- ./front-room.jpg front-room
+```
+
+Use the resulting `/front-room.webp` on your page. The command keeps each photo within 200 kB,
+preserves its proportions and removes camera and location metadata. JPEG, PNG and WebP files work.
+Choose a new name if a file with that name already exists. The original photo stays where it is.
