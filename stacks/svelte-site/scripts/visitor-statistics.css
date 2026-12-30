@@ -13,7 +13,7 @@
 	min-block-size: 2.75rem;
 	margin: 0.25rem 0.5rem 0.25rem 0;
 	padding: 0.4rem 0.75rem;
-	border: 1px solid currentColor;
+	border: 1px solid currentcolor;
 	border-radius: 0.3rem;
 	background: var(--paper);
 	color: var(--accent);
