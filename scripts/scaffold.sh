@@ -249,6 +249,14 @@ else
 		;;
 	esac
 	copy_stack_files "$source_dir"
+	case $stack in
+	svelte-site*)
+		# Each website carries its own public IndexNow key from its first build.
+		key=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+		[ "${#key}" = 32 ] || fail "could not make the IndexNow key"
+		printf %s "$key" >"static/$key.txt"
+		;;
+	esac
 	if [ "$stack" = svelte-site-payments ]; then
 		copy_stack_files stacks/svelte-site-payments
 		# Register the extra page with the menu, sitemap and tests. Both forms run on the server.

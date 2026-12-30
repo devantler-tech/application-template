@@ -42,7 +42,7 @@ jobs:
     steps:
       - &prepare-workspace
         name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@4aad542135e234b01cdc62d30ae3dbb1a3b764bf # v28.19.0
       - name: 🍴 Check whose results the base branch has
         id: fork
         if: github.event.pull_request.head.repo.fork
