@@ -301,9 +301,9 @@ jobs:
         run: |
           set -eu
           cp src/lib/site.ts "${RUNNER_TEMP}/empty-contact-options"
-          sed -i "s/phone: ''/phone: '+45 12 34 56 78'/; s|bookingUrl: ''|bookingUrl: 'https://booking.example.org/visit'|" src/lib/site.ts
+          sed -i "s/phone: ''/phone: '+45 12 34 56 78'/; s|bookingUrl: ''|bookingUrl: 'https://booking.bageri.test/visit'|" src/lib/site.ts
           grep -F "phone: '+45 12 34 56 78'" src/lib/site.ts
-          grep -F "bookingUrl: 'https://booking.example.org/visit'" src/lib/site.ts
+          grep -F "bookingUrl: 'https://booking.bageri.test/visit'" src/lib/site.ts
           mkdir -p static/nyheder
           cp static/pladsholder.png static/nyheder/aabning.png
           cat >src/lib/news.json <<'JSON'

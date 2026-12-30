@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { words } from '../src/lib/text';
 import { comingDays, hours, structuredHours, today } from '../src/lib/hours';
-import { absolute, bookingHref, company, draft, languages, pages, phoneHref, searchable, shareImage, sitePages } from '../src/lib/site';
+import { absolute, company, draft, languages, pages, searchable, shareImage, sitePages } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
@@ -155,9 +155,9 @@ for (const language of languages) {
 		const booking = main.getByRole('link', { name: words[language].book, exact: true });
 
 		await page.goto(front.path);
-		if (bookingHref) {
-			await expect(booking).toHaveAttribute('href', bookingHref);
-			await expect(main.locator('a.action').first()).toHaveAttribute('href', bookingHref);
+		if (company.bookingUrl) {
+			await expect(booking).toHaveAttribute('href', company.bookingUrl);
+			await expect(main.locator('a.action').first()).toHaveAttribute('href', company.bookingUrl);
 			await expect(main.getByRole('link', { name: front.action, exact: true })).toHaveAttribute('href', path);
 		} else {
 			await expect(booking).toHaveCount(0);
@@ -165,17 +165,17 @@ for (const language of languages) {
 		}
 
 		await page.goto(path);
-		if (bookingHref) {
-			await expect(booking).toHaveAttribute('href', bookingHref);
-			await expect(main.locator('a.action').first()).toHaveAttribute('href', bookingHref);
+		if (company.bookingUrl) {
+			await expect(booking).toHaveAttribute('href', company.bookingUrl);
+			await expect(main.locator('a.action').first()).toHaveAttribute('href', company.bookingUrl);
 		} else {
 			await expect(booking).toHaveCount(0);
 		}
 		await expect(main.getByRole('link', { name: company.email, exact: true })).toHaveAttribute('href', `mailto:${company.email}`);
 
 		const phone = main.locator('a[href^="tel:"]');
-		if (phoneHref) {
-			await expect(phone).toHaveAttribute('href', phoneHref);
+		if (company.phone) {
+			await expect(phone).toHaveAttribute('href', `tel:${company.phone.replace(/[^+\d]/g, '')}`);
 			await expect(phone).toContainText(company.phone);
 		} else {
 			await expect(phone).toHaveCount(0);
