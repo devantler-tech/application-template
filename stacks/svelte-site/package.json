@@ -12,11 +12,11 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node scripts/prepare-visitor-statistics.mjs",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/prepare-visitor-statistics.test.mjs",
     "photo": "node scripts/photo.mjs",
     "news": "node src/lib/fetch-news.ts",
     "test:browser": "playwright test",
