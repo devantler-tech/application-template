@@ -1,5 +1,5 @@
 import data from './hours.json' with { type: 'json' };
-import { absolute, company, languages, shareImage, siteName, type Language } from './site.js';
+import { absolute, company, languages, shareImage, siteName, type Language } from './site.ts';
 
 /** Times such as 09:00. An end can also be 24:00. */
 export interface Period {

@@ -54,15 +54,18 @@ name after it.
 A post can have `saved`, the time it was last changed, such as `2027-01-05T09:00:00.000000Z`. The command keeps it. Next
 time it adds the newest one to the address as `?shown=`, so our customer portal can tell the customer what is on the site.
 
+The same command brings the [opening hours](HOURS.md#fetch-the-hours-from-an-address).
+
 ### Fetch them every hour
 
 Set the repository variable `NEWS_ADDRESS` to the address, and `.github/workflows/update-news.yaml` fetches the posts
 every hour. In our customer portal, the operator finds the address on the project's page.
 
-- **When a post changed,** the workflow makes a pull request with `src/lib/news.json` and the pictures of the posts,
-  and nothing else. It merges by itself when the site's required checks pass, and the site is then released as usual.
+- **When a post or the opening hours changed,** the workflow makes a pull request with `src/lib/news.json`,
+  `src/lib/hours.json` and the pictures of the posts, and nothing else. It merges by itself when the site's required
+  checks pass, and the site is then released as usual.
 - **When nothing changed,** it does nothing. A newer list closes an older pull request that is still open.
-- **When a post can't be shown,** the run fails and the site stays as it was.
+- **When a post or the opening hours can't be shown,** the run fails and the site stays as it was.
 
 Without the variable, the workflow is skipped. It needs a repository in devantler-tech, because our token broker gives
 it the right to make the pull request.
@@ -77,6 +80,7 @@ Make a fresh site from the [application template](https://github.com/devantler-t
 your own, and copy these files from it:
 
 - `src/lib/news.json`, `src/lib/fetch-news.ts`, `src/lib/fetch-news.test.ts`, `src/lib/pages/News.svelte` and this page
+- the files of the [opening hours](HOURS.md#add-it-to-a-site-made-before-the-section-existed), which the command also needs
 - `.github/workflows/update-news.yaml` and `.github/scripts/propose-news.sh`
 - `src/routes/[...path]/`, `src/routes/sitemap.xml/`, `src/lib/site.test.ts` and `e2e/site.spec.ts`
 

@@ -1,4 +1,4 @@
-# Publishes the posts a customer writes for this website, such as in our customer portal.
+# Publishes the posts and the opening hours a customer writes for this website, such as in our customer portal.
 # It does nothing until the repository variable NEWS_ADDRESS holds the https address of the
 # posts. docs/NEWS.md says how it works.
 name: 📰 Update News
@@ -37,9 +37,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      # The command refuses the whole list when one post can't be shown, and leaves the file as
+      # The command refuses everything when one post or the hours can't be shown, and leaves the files as
       # it was. It needs no installed packages.
-      - name: 📥 Fetch the posts
+      - name: 📥 Fetch the posts and opening hours
         id: fetch-news
         env:
           NEWS_ADDRESS: ${{ vars.NEWS_ADDRESS }}
@@ -63,6 +63,6 @@ jobs:
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           ### News refresh failed
 
-          The site is still serving its previous news. Check the configured feed,
+          The site is still serving its previous news and opening hours. Check the configured feed,
           then run **Update News** again after it recovers.
           EOF

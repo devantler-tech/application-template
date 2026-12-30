@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchPictures, fetchPosts, readPosts } from './fetch-news.js';
+import { fetchHours, fetchPictures, fetchPosts, readPosts } from './fetch-news.js';
 
 // These tests need two languages, also on a site that is published in one.
 vi.mock('./site.js', async (original) => ({ ...(await original<object>()), languages: ['da', 'en'] }));
@@ -83,6 +83,39 @@ describe('the address', () => {
 		await expect(fetchPosts('https://example.com/news', [])).rejects.toThrow();
 		answerWith('[]');
 		await expect(fetchPosts('http://example.com/news', [])).rejects.toThrow('https');
+	});
+});
+
+describe('the opening hours', () => {
+	const week = [[{ start: '09:00', end: '12:00' }, { start: '13:00', end: '24:00' }], [], [], [], [], [], []];
+	const own = { week: [[], [], [], [], [], [], [{ start: '10:00', end: '14:00' }]], days: [{ date: '2027-12-24', periods: [], texts: { da: 'Juleaften', en: 'Christmas Eve' } }] };
+	afterEach(() => vi.unstubAllGlobals());
+	const answerWith = (body: string, status = 200) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })));
+
+	it('replace the week, and keep the days the site has itself', async () => {
+		answerWith(JSON.stringify({ week, note: 'extra' }));
+		await expect(fetchHours('https://example.com/news/?key=1', own)).resolves.toEqual({ week, days: own.days });
+		expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://example.com/news/hours?key=1');
+	});
+
+	it.each([
+		['the address has none', 'not found', 404],
+		['nobody has written a week yet', '{"week":[]}', 200]
+	])('stay as they are when %s', async (_, body, status) => {
+		answerWith(body, status);
+		await expect(fetchHours('https://example.com/news', own)).resolves.toBe(own);
+	});
+
+	it.each([
+		['an address that fails', '', 500, '500'],
+		['an answer without a week', '[]', 200, 'no week'],
+		['six days', JSON.stringify({ week: week.slice(1) }), 200, 'all seven days'],
+		['a day that is not a list', JSON.stringify({ week: [null, ...week.slice(1)] }), 200, 'not a list'],
+		['a period without an end', JSON.stringify({ week: [[{ start: '09:00' }], ...week.slice(1)] }), 200, 'without a start and an end'],
+		['an end before its start', JSON.stringify({ week: [[{ start: '12:00', end: '09:00' }], ...week.slice(1)] }), 200, 'not before']
+	])('are refused with %s', async (_, body, status, problem) => {
+		answerWith(body, status);
+		await expect(fetchHours('https://example.com/news', own)).rejects.toThrow(problem);
 	});
 });
 

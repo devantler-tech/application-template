@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs the website starter's propose-news.sh against a real git checkout and a fake GitHub that keeps one
 # branch: what is committed, when nothing is, and that an old proposal never survives a newer list.
 set -euo pipefail
 
@@ -38,8 +37,11 @@ case "$*" in
 "api graphql --input "*)
   cp "$4" "$FAKE/commit.json"
   jq -r '.variables.input.fileChanges.additions[0].contents' "$4" | base64 -d >"$FAKE/proposed"
-  jq --arg sha "$(git hash-object --no-filters "$FAKE/proposed")" '.variables.input |
-    {parents: [{sha: .expectedHeadOid}], files: [{filename: .fileChanges.additions[0].path, sha: $sha}]}' "$4" >"$FAKE/branch.json"
+  # GitHub lists the files of a commit by name.
+  jq -r '.variables.input.fileChanges.additions[] | [.path, .contents] | @tsv' "$4" | while IFS=$'\t' read -r path contents; do
+    jq -n --arg path "$path" --arg sha "$(base64 -d <<<"$contents" | git hash-object --no-filters --stdin)" '{filename: $path, sha: $sha}'
+  done >"$FAKE/files"
+  jq --slurpfile files "$FAKE/files" '.variables.input | {parents: [{sha: .expectedHeadOid}], files: ($files | sort_by(.filename))}' "$4" >"$FAKE/branch.json"
   echo commit >>"$FAKE/writes"
   ;;
 "pr create --repo example/site --head chore/website-news --base main "*)
@@ -62,6 +64,7 @@ mkdir "$FAKE"
 
 site="$tmp/site"
 news="$site/src/lib/news.json"
+hours="$site/src/lib/hours.json"
 in_site() { git -C "$site" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
 commit_all() {
   in_site add -A
@@ -82,6 +85,7 @@ propose() {
 
 in_site init -q -b main
 printf '[]\n' >"$news"
+printf '{"week":[],"days":[]}\n' >"$hours"
 printf 'a page\n' >"$site/page.txt"
 commit_all start
 
@@ -120,6 +124,21 @@ propose 0 'delete branch commit pr' 'a newer website'
 in_site checkout -q -- src/lib/news.json
 propose 0 delete 'a change that was taken back'
 
+# The opening hours come the same way, alone or together with a post.
+printf '{"week":[[],[],[],[],[],[],[]],"days":[]}\n' >"$hours"
+propose 0 'branch commit pr' 'other opening hours'
+proposed_files() { jq -c '[.variables.input.fileChanges.additions[].path]' "$FAKE/commit.json"; }
+[[ "$(proposed_files)" == '["src/lib/hours.json"]' ]] || fail "the commit holds more than the hours: $(proposed_files)"
+propose 0 '' 'the same opening hours again'
+printf '[{"id":"fjerde"}]\n' >"$news"
+propose 0 'delete branch commit pr' 'a post beside the opening hours'
+[[ "$(proposed_files)" == '["src/lib/news.json","src/lib/hours.json"]' ]] || fail "the commit does not hold both: $(proposed_files)"
+propose 0 '' 'both again'
+in_site checkout -q -- src/lib/news.json
+propose 0 'delete branch commit pr' 'the post was taken back'
+in_site checkout -q -- src/lib/hours.json
+propose 0 delete 'the opening hours were taken back too'
+
 # A post brings its new picture, and takes along the one it had. The website's own pictures stay.
 pictures="$site/static/nyheder"
 old=vi-aabner-0123456789ab.jpg new=vi-aabner-ba9876543210.jpg
@@ -157,4 +176,4 @@ propose 1 '' 'a link instead of the news'
 [[ "$(yq '[.jobs[].steps[] | select(.env.GH_TOKEN) | .name] | join(",")' "$workflow")" == '📰 Propose the newest posts' ]] ||
   fail 'only the last step may get the token'
 
-echo 'PASS: the news of a website is proposed alone, once and never late'
+echo 'PASS: the news and opening hours of a website are proposed alone, once and never late'
