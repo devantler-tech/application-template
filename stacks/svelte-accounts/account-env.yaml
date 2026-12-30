@@ -1,0 +1,13 @@
+# The gateway adds each visitor's address last. Without these two lines everyone
+# shares one sign-in limit, and one person could block all the others.
+- name: ADDRESS_HEADER
+  value: x-forwarded-for
+- name: XFF_DEPTH
+  value: "1"
+- name: ACCOUNT_FROM
+  value: sign-in@example.invalid
+- name: BETTER_AUTH_SECRET
+  valueFrom:
+    secretKeyRef:
+      name: app-secrets
+      key: better-auth-secret

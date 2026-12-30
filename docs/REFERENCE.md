@@ -6,7 +6,7 @@ the template locally.
 
 ## What the scaffold changes
 
-`scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]` runs once in a repository created from
+`scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-accounts|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]` runs once in a repository created from
 this template. `name` defaults to the checkout's directory name and must be a DNS-1123 label equal
 to the repository name.
 
@@ -20,6 +20,10 @@ to the repository name.
   Dockerfile, for a stack you bring yourself; without `--tenancy` you add your own build files.
   Every stack except Go keeps the `lint` job, which calls the shared MegaLinter workflow; a Go
   application drops it because the shared Go validator already runs MegaLinter.
+- **Accounts.** `svelte-accounts` shares the registration starter's layout, PostgreSQL connection,
+  Compose file and screen sizes. It uses the contact form's mail sender and test mailbox.
+  A tenant keeps PostgreSQL and adds the mail identity and an OpenBao secret. Follow
+  `docs/ACCOUNTS.md` in the new app before sending mail.
 - **Website.** `svelte-site` starts from the `svelte` stack without its server. With `--tenancy` it leaves
   the database, the secrets and their network rules out of `deploy/`, because finished files need none.
   `svelte-site-form` lays a contact form over it, runs it on Node instead of nginx, and adds the account that

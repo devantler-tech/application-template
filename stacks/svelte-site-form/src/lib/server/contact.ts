@@ -1,6 +1,5 @@
-import { CONTACT_PROJECT, CONTACT_TO } from '$app/env/private';
-import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
-import { createTransport } from 'nodemailer';
+import { CONTACT_TO } from '$app/env/private';
+import { sendMail as deliver } from './mail.js';
 import { siteName } from '#lib/site.js';
 
 export interface Message {
@@ -45,32 +44,5 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 
 /** Only the site's declared mailbox can receive mail. Keep visitor data out of error reports. */
 export async function sendMail(subject: string, text: string, replyTo?: { name: string; address: string }): Promise<boolean> {
-	// It signs in with the token that the pod gets, so there is no password.
-	const sesClient = new SESv2Client({
-		maxAttempts: 1,
-		requestHandler: { connectionTimeout: 5000, requestTimeout: 10_000, throwOnRequestTimeout: true }
-	});
-	const transport = createTransport({ SES: { sesClient, SendEmailCommand } });
-	try {
-		await transport.sendMail({
-			from: { name: siteName, address: `${CONTACT_PROJECT}@send.devantler.tech` },
-			to: CONTACT_TO,
-			replyTo,
-			subject,
-			text,
-			// Amazon refuses a message without any of these.
-			ses: {
-				TenantName: CONTACT_PROJECT,
-				ConfigurationSetName: `mail-sender-${CONTACT_PROJECT}`,
-				FeedbackForwardingEmailAddress: 'postmaster@devantler.tech'
-			}
-		});
-		return true;
-	} catch (reason) {
-		// The name alone: the error itself can hold an address.
-		if (replyTo) console.error('Contact form: the message was not sent', (reason as Error).name);
-		return false;
-	} finally {
-		sesClient.destroy();
-	}
+	return deliver({ from: siteName, to: CONTACT_TO, subject, text, replyTo, silent: !replyTo });
 }

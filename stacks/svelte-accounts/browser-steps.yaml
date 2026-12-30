@@ -1,0 +1,6 @@
+- name: 🧪 Test user accounts in a browser
+  run: |
+    set -eu
+    docker pull postgres:18-alpine
+    npm exec -- playwright install --with-deps chromium
+    npm run test:browser
