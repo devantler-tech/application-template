@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { prepareVisitorStatistics } from './prepare-visitor-statistics.mjs';
+import { prepareVisitorStatistics } from '../visitor-statistics/prepare.mjs';
 
 const original = '<html lang="en"><head></head><body><main>The site sets no cookies and loads nothing from other companies.</main><footer></footer></body></html>';
 const nginx = 'add_header Content-Security-Policy "default-src \'none\'; style-src \'self\'" always;\n';

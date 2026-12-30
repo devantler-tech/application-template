@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareVisitorStatistics } from '../scripts/prepare-visitor-statistics.mjs';
+import { prepareVisitorStatistics } from '../visitor-statistics/prepare.mjs';
 
 const site = 'https://website.example.test';
 const stats = 'https://stats.example.test';
