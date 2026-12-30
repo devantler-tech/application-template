@@ -112,11 +112,15 @@ For individual accounts, choose `scripts/scaffold.sh svelte-accounts`. See
 `docs/ACCOUNTS.md` in the app for the owner, mail setup and local tests.
 Check mail delivery first. The platform's contact form can write to only one mailbox.
 
-To start a website, choose `scripts/scaffold.sh svelte-site`. The scaffolded guide in
-`docs/WEBSITE.md` says what to replace first. Choose `svelte-site-form` when visitors should be able to write
-to the owner from the site. `docs/CONTACT-FORM.md` explains how to add it to an existing site.
-For cards and MobilePay, choose `svelte-site-payments`. Read `docs/PAYMENTS.md` before building.
-The shop needs the owner’s terms and Stripe account.
+Choose a website starter for the hosting and features you need.
+
+- `scripts/scaffold.sh svelte-site` produces static files. The [website guide](stacks/svelte-site/docs/WEBSITE.md)
+  shows what to replace first.
+- `scripts/scaffold.sh svelte-site-form` runs a Node server so visitors can write to the owner. The
+  [contact form guide](stacks/svelte-site-form/docs/CONTACT-FORM.md) covers setup and adding the form to an existing site.
+- `scripts/scaffold.sh svelte-site-payments` runs a Node server for the contact form and shop. The
+  [payments guide](stacks/svelte-site-payments/docs/PAYMENTS.md) covers cards and MobilePay. The shop needs the
+  owner's terms and Stripe account.
 
 To improve this upstream template, follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
