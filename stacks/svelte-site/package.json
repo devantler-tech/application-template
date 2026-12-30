@@ -12,8 +12,9 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && node visitor-statistics/prepare.mjs",
+    "build": "vite build",
     "preview": "vite preview",
+    "postbuild": "node visitor-statistics/prepare.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run && node --test scripts/prepare-visitor-statistics.test.mjs",
