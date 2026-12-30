@@ -52,8 +52,9 @@ and `PGPASSWORD` the same local password. Run `npm run local`.
 ## Go live
 
 1. Set `OWNER_EMAIL` in `deploy/mail-patch.yaml` to the agreed mailbox. Set `ORIGIN`
-   to the exact public HTTPS address without a trailing slash. Only a verified
-   sign-in with that address gets owner rights, even if a customer joins first.
+   in `deploy/deployment.yaml` to the exact public HTTPS address without a trailing
+   slash. Only a verified sign-in with the owner's address gets owner rights, even
+   if a customer joins first.
 2. Set `ACCOUNT_FROM` in `deploy/deployment.yaml` to the verified sender. Confirm
    the role, SES tenant (`CONTACT_PROJECT`), configuration set, bounce address,
    region and network access with the mail operator. The pod uses a short-lived
