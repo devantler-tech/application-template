@@ -19,6 +19,8 @@
     "test": "vitest run",
     "news": "node src/lib/fetch-news.ts",
     "test:browser": "playwright test",
+    "look": "npm run build && playwright test --config pictures.config.ts e2e/look.ts",
+    "share": "npm run build && playwright test --config pictures.config.ts --project=computer e2e/share.ts",
     "serve:test": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
   },
   "devDependencies": {

@@ -314,6 +314,58 @@ jobs:
             echo "::error::the site still has a news page without any post"
             exit 1
           }
+      # Two commands for somebody who makes a website: a look at every page, and the picture for sharing.
+      - name: 📸 Make the pictures of the website
+        if: startsWith(matrix.stack, 'svelte-site')
+        working-directory: ${{ env.APP }}
+        run: |
+          set -eu
+          mkdir "${RUNNER_TEMP}/before"
+          cp src/lib/pages/Front.svelte src/lib/site.ts src/app.css "${RUNNER_TEMP}/before"
+          restore() {
+            cp "${RUNNER_TEMP}/before/Front.svelte" src/lib/pages/Front.svelte
+            cp "${RUNNER_TEMP}/before/site.ts" src/lib/site.ts
+            cp "${RUNNER_TEMP}/before/app.css" src/app.css
+          }
+          expect_failure() {
+            if npm run "$1" >"${RUNNER_TEMP}/pictures.log" 2>&1; then
+              echo "::error::npm run $1 didn't notice: $2"
+              exit 1
+            fi
+            grep -F -- "$2" "${RUNNER_TEMP}/pictures.log" || {
+              cat "${RUNNER_TEMP}/pictures.log"
+              exit 1
+            }
+            restore
+          }
+          # Every page in the sitemap, and the one for an unknown address, on a phone and on a computer.
+          expect_every_page() {
+            touch "${RUNNER_TEMP}/start"
+            npm run look
+            [ "$(grep -o '<loc>' "$(find build -type f -name sitemap.xml)" | wc -l)" -eq "$1" ]
+            [ "$(find look -name '*.png' -size +0 -newer "${RUNNER_TEMP}/start" | wc -l)" -eq "$((2 * ($1 + 1)))" ]
+            [ "$(grep -oE 'src="[^"]+"' look/index.html | sort -u | wc -l)" -eq "$((2 * ($1 + 1)))" ]
+          }
+          expect_every_page 6
+          sed -i "s/^export const languages: readonly Language\[\] = .*/export const languages: readonly Language[] = ['da'];/" src/lib/site.ts
+          expect_every_page 3
+          restore
+          printf 'main { background: url(/missing.png); }\n' >>src/app.css
+          expect_failure look 'Error: the page misses a file'
+
+          npm run share | tee "${RUNNER_TEMP}/pictures.log"
+          grep -F 'The front page has no photo' "${RUNNER_TEMP}/pictures.log"
+          file static/share.jpg | grep -F 1200x630
+          echo '<img src="/pladsholder.png" alt="Butikken">' >>src/lib/pages/Front.svelte
+          sed -i "s|'/pladsholder.png'|'/share.jpg'|" src/lib/site.ts
+          npm run share | tee "${RUNNER_TEMP}/pictures.log"
+          grep -Fx 'Made static/share.jpg.' "${RUNNER_TEMP}/pictures.log"
+          if grep -F 'has no photo' "${RUNNER_TEMP}/pictures.log"; then exit 1; fi
+          restore
+          sed -i 's/h1>/h2>/g' src/lib/pages/Front.svelte
+          expect_failure share 'Error: the front page needs one heading'
+          sed -i 's/--accent: /--colour: /' src/app.css
+          expect_failure share 'Error: src/app.css has no colour named --accent'
       # A check that cannot fail protects nobody, so each fault must stop the site by name.
       - name: 🚨 Put each fault in
         if: matrix.stack == 'svelte-site'
