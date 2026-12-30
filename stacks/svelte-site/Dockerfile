@@ -14,6 +14,7 @@ FROM nginxinc/nginx-unprivileged:1-alpine@sha256:b5047b9b76845eac124358373c68523
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/.svelte-kit/redirects.conf /etc/nginx/redirects.conf
 COPY --from=build /app/build /usr/share/nginx/html
+COPY --from=build /app/.svelte-kit/site-nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 3000
 USER 1000
 ENTRYPOINT ["nginx", "-g", "daemon off;"]
