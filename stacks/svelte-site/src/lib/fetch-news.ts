@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hours as shownHours, hoursProblems, type Hours } from './hours.ts';
+import { hours as shownHours, hoursProblems, type Hours, type OtherDay, type Period } from './hours.ts';
 import { languages, posts as shownPosts, type Post } from './site.ts';
 
 const newsFile = fileURLToPath(new URL('news.json', import.meta.url));
@@ -69,7 +69,27 @@ export async function fetchPosts(address: string, shown: Post[]): Promise<Post[]
 	return readPosts(JSON.parse(body));
 }
 
-/** Fetches the opening hours of the week. Days with other hours are the site's own, and so is the week until there is one at the address. */
+/** Reads the periods of one day. */
+function readPeriods(periods: unknown): Period[] {
+	if (!Array.isArray(periods)) throw new Error('a day of the opening hours is not a list');
+	return periods.map((period: unknown) => {
+		if (!isRecord(period) || !isText(period.start, 5) || !isText(period.end, 5)) throw new Error('the opening hours have a period without a start and an end');
+		return { start: period.start, end: period.end };
+	});
+}
+
+/** Reads the days with other hours than usual, and keeps the reasons the site can show. */
+function readOtherDays(days: unknown): OtherDay[] {
+	if (!Array.isArray(days)) throw new Error('the days with other opening hours are not a list');
+	return days.map((day: unknown) => {
+		if (!isRecord(day) || !isText(day.date, 10)) throw new Error('a day with other opening hours has no date');
+		const { texts } = day;
+		const reason = (language: string) => (isRecord(texts) && typeof texts[language] === 'string' ? texts[language] : '');
+		return { date: day.date, periods: readPeriods(day.periods), texts: Object.fromEntries(languages.map((language) => [language, reason(language)])) as OtherDay['texts'] };
+	});
+}
+
+/** Fetches the opening hours. The site keeps its own week and its own other days until the address has them. */
 export async function fetchHours(address: string, shown: Hours): Promise<Hours> {
 	const answer = await fetch(below(address, 'hours'), { redirect: 'error', signal: AbortSignal.timeout(30_000) });
 	if (answer.status === 404) return shown;
@@ -77,16 +97,10 @@ export async function fetchHours(address: string, shown: Hours): Promise<Hours> 
 	const given: unknown = await answer.json();
 	if (!isRecord(given) || !Array.isArray(given.week)) throw new Error('the opening hours have no week');
 	if (given.week.length === 0) return shown;
-	const week = given.week.map((periods: unknown) => {
-		if (!Array.isArray(periods)) throw new Error('a day of the opening hours is not a list');
-		return periods.map((period: unknown) => {
-			if (!isRecord(period) || !isText(period.start, 5) || !isText(period.end, 5)) throw new Error('the opening hours have a period without a start and an end');
-			return { start: period.start, end: period.end };
-		});
-	});
-	const problems = hoursProblems({ week, days: [] });
+	const hours = { week: given.week.map(readPeriods), days: given.days === undefined ? shown.days : readOtherDays(given.days) };
+	const problems = hoursProblems(hours);
 	if (problems.length > 0) throw new Error(`the opening hours are wrong: ${problems.join(', ')}`);
-	return { ...shown, week };
+	return hours;
 }
 
 /** Fetches the pictures that are not in the folder yet, and then removes the fetched ones that no post has any more. */
