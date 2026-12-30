@@ -131,6 +131,6 @@ expose its contents publicly.
 and are kept in sync — propose changes to them upstream, not here. To diverge, change your
 overlay (`.mega-linter.yml`, `.jscpd.json`, `.github/codeql/codeql-config.yml`) instead.
 
-**Task menu** (conservative; ≤1 item per run): triage issues/PRs; dependency &
+**Maintenance tasks** (conservative): triage issues/PRs; dependency &
 security hygiene; keep CI green; confident low-risk fixes; merge the template-sync
 PR; drive open pull requests to a terminal state through genuine readiness.
