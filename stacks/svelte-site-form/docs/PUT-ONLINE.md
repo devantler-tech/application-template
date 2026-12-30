@@ -33,8 +33,8 @@ If you want to take care of the hosting yourself, there are two ways:
 
 ## For a technical person
 
-- `npm ci && npm run build`, then `node server.js`. Or build the image from the `Dockerfile`. It listens on port 3000,
-  or on `PORT`, and expects HTTPS in front of it.
+- Run `npm ci && npm run build`, then `node server.js`. If your copy includes a `Dockerfile`, you can build the image
+  instead. The server listens on port 3000 or on `PORT`, and expects HTTPS in front of it.
 - `ORIGIN` must be the address that visitors use, such as `https://example.com`. The form is refused when it is wrong.
 - Set `CONTACT_TO` to the mailbox that gets the messages. Set `SMTP_FROM` to a sender approved by your mail provider.
 - Set `SMTP_URL` in the host's private settings. Follow the [SMTP setup](CONTACT-FORM.md#set-it-up-on-your-own-host)
