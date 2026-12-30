@@ -1,12 +1,14 @@
 import { existsSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { words } from '../src/lib/text';
 import { comingDays, hours, structuredHours, today } from '../src/lib/hours';
 import { absolute, draft, languages, pages, searchable, shareImage, sitePages } from '../src/lib/site';
 
 // The most a page may load, and the longest it may take on a slow phone connection.
 const limits = { bytes: 300_000, requests: 15, largestPaint: 2_500 };
 const placeholder = /pladsholder|placeholder|example\.(com|net|org|invalid)/i;
+const locales: Record<string, string> = { da: 'da_DK', en: 'en_GB' };
 const image = Boolean(process.env.SITE_BASE_URL);
 
 for (const { texts } of sitePages) {
@@ -48,7 +50,7 @@ for (const { texts } of sitePages) {
 
 			test('shows a title, a text and a picture when somebody shares it', async ({ page, request }) => {
 				await page.goto(path);
-				const shared = { type: 'website', title, description, url: absolute(path), locale: { da: 'da_DK', en: 'en_GB' }[language], image: absolute(shareImage) };
+				const shared = { type: 'website', title, description, url: absolute(path), locale: locales[language] ?? words[language].locale.replace('-', '_'), image: absolute(shareImage) };
 				for (const [name, value] of Object.entries(shared)) {
 					await expect(page.locator(`meta[property="og:${name}"]`)).toHaveAttribute('content', value);
 				}
@@ -113,10 +115,10 @@ test('search engines are told about every page, or to stay away', async ({ reque
 test('an unknown address says so', async ({ page }) => {
 	const missing: string[] = [];
 	page.on('requestfailed', (request) => missing.push(request.url()));
-	for (const path of ['/unknown/', '/en/unknown/']) {
+	for (const path of new Set(['/unknown/', '/en/unknown/', ...languages.map((language) => pages.front[language].path + 'unknown/')])) {
 		const response = await page.goto(path);
 		expect(response?.status()).toBe(404);
-		await expect(page.getByRole('heading')).toHaveText('Siden findes ikke');
+		await expect(page.getByRole('heading')).toHaveText(languages[0] === 'da' ? 'Siden findes ikke' : words[languages[0]].missing);
 		expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 	}
 	expect(missing, 'the page has its look at any depth').toEqual([]);
@@ -138,9 +140,10 @@ test('the server sends security headers and keeps only named files', async ({ pa
 	const style = await page.locator('link[rel="stylesheet"]').first().getAttribute('href');
 	const styles = await request.get(new URL(style ?? '', page.url()).href);
 	expect(styles.headers()['cache-control']).toContain('immutable');
-	const slashless = await request.get('/kontakt', { maxRedirects: 0 });
+	const contact = pages.contact[languages[0]].path;
+	const slashless = await request.get(contact.slice(0, -1), { maxRedirects: 0 });
 	expect([301, 308]).toContain(slashless.status());
-	expect(new URL(slashless.headers()['location'], slashless.url()).href).toBe(new URL('/kontakt/', slashless.url()).href);
+	expect(new URL(slashless.headers()['location'], slashless.url()).href).toBe(new URL(contact, slashless.url()).href);
 });
 
 for (const language of languages) {

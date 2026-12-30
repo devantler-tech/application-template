@@ -1,39 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { company, pages, siteName, type Language } from '#lib/site.js';
-	import { phone, price, products, terms } from '#lib/shop.js';
+	import { phone, price, products, sections, shop, terms } from '#lib/shop.js';
 
 	let { language }: { language: Language } = $props();
 
-	const words = {
-		da: {
-			seller: 'Sælger', delivery: 'Levering', withdrawal: 'Fortrydelsesret', exceptions: 'Undtagelser',
-			complaints: 'Reklamation og klager', privacy: 'Dine oplysninger',
-			pay: 'Betal på Stripes side. Alle priser er med moms og levering.',
-			terms: 'Læs om levering, fortrydelsesret og klager, før du bestiller.',
-			order: 'Bestil og betal', vat: 'inkl. moms',
-			cancel: 'Betalingen blev afbrudt. Du kan vælge en vare igen.',
-			returned: 'Stripe sender en kvittering, når betalingen er gået igennem. Kontakt os, hvis du er i tvivl.',
-			unknown: 'Varen findes ikke. Vælg en vare her på siden.',
-			failed: 'Vi kunne ikke åbne betalingen. Prøv igen om lidt.'
-		},
-		en: {
-			seller: 'Seller', delivery: 'Delivery', withdrawal: 'Right to withdraw', exceptions: 'Exceptions',
-			complaints: 'Faulty goods and complaints', privacy: 'Your details',
-			pay: 'Pay on Stripe’s page. All prices include VAT and delivery.',
-			terms: 'Read about delivery, withdrawal and complaints before you order.',
-			order: 'Order and pay', vat: 'incl. VAT',
-			cancel: 'Payment was cancelled. You can choose an item again.',
-			returned: 'Stripe sends a receipt once payment goes through. Contact us if you are unsure.',
-			unknown: 'We could not find that item. Choose one on this page.',
-			failed: 'We could not open the payment page. Please try again later.'
-		}
-	};
-	const sections = ['delivery', 'withdrawal', 'exceptions', 'complaints', 'privacy'] as const;
-	let text = $derived(words[language]);
+	let text = $derived(shop[language]);
 </script>
 
-<h1>{pages.shop[language].menu}</h1>
+<h1>{text.menu}</h1>
 {#if page.form}
 	<p role="alert">{page.status === 400 ? text.unknown : text.failed}</p>
 {:else if page.url.searchParams.has('cancel')}
@@ -44,7 +19,7 @@
 
 <p>{text.pay} <a href="#terms">{text.terms}</a></p>
 {#each products as product (product.id)}
-	<form method="POST" action={pages.shop[language].path} aria-labelledby="product-{product.id}">
+	<form method="POST" action={text.path} aria-labelledby="product-{product.id}">
 		<h2 id="product-{product.id}">{product.texts[language].name}</h2>
 		<p>{product.texts[language].description}</p>
 		<button class="action" name="product" value={product.id}>

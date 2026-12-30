@@ -14,7 +14,7 @@ const pictureFolder = fileURLToPath(new URL('../../static/nyheder/', import.meta
 // The name ends with the first 12 characters of the picture's SHA-256, so a picture with the same name is the same picture.
 const fetchedPicture = /^[a-z0-9-]{1,200}-[0-9a-f]{12}\.jpg$/;
 const maximumPicture = 200_000;
-// 200 long posts in two languages, with room to spare.
+// Limit the whole feed, including every translation.
 const maximumSize = 20_000_000;
 // The site is built with a folder per post, and a folder's name has room for 255 characters.
 const maximumAddress = 200;
@@ -57,7 +57,7 @@ export function readPosts(list: unknown): Post[] {
 }
 
 /** Fetches the posts, and tells the address how new the newest post is that the site shows already. */
-export async function fetchPosts(address: string, shown: Post[]): Promise<Post[]> {
+export async function fetchPosts(address: string, shown: Pick<Post, 'id' | 'saved'>[]): Promise<Post[]> {
 	const place = new URL(address);
 	if (place.protocol !== 'https:') throw new Error('the address must start with https://');
 	const newest = shown.flatMap(({ saved }) => saved ?? []).toSorted().at(-1);

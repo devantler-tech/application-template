@@ -43,7 +43,7 @@ flowchart LR
 | `svelte` | A SvelteKit 3 and Svelte 5 app on Node 26 with `adapter-node`, OpenFeature, Vitest, svelte-check and ESLint |
 | `svelte-entries` | A SvelteKit registration form, password-protected team list, CSV export and PostgreSQL retention |
 | `svelte-accounts` | Email codes, personal accounts and a private note in PostgreSQL. The owner can close an account or sign someone out everywhere |
-| `svelte-site` | A SvelteKit website in Danish and English, built to finished files and served by nginx with security headers. CI checks accessibility, weight, loading time, dead links and leftover placeholders on every page |
+| `svelte-site` | A SvelteKit website in one or more languages (Danish and English by default), built to finished files and served by nginx with security headers. CI checks accessibility, weight, loading time, dead links and leftover placeholders on every page |
 | `svelte-site-form` | The same website, served by Node, with a contact form that sends messages to one mailbox and works without scripts. CI tests the form as a visitor uses it |
 | `svelte-site-payments` | The website with a contact form and a few fixed-price products. Buyers pay on Stripe’s page and the owner gets an email |
 | `none` | A placeholder CI job for a stack you bring yourself; with `--tenancy` also a placeholder Dockerfile, otherwise you add your own build files |

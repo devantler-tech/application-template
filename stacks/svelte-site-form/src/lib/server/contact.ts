@@ -1,6 +1,5 @@
 import { CONTACT_TO } from '$app/env/private';
-import { sendMail as deliver } from './mail.js';
-import { siteName } from '#lib/site.js';
+import { languages, pages, siteName } from '#lib/site.js';
 
 export interface Message {
 	name: string;
@@ -39,10 +38,12 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 		return false;
 	}
 	sentAt.push(now);
-	return sendMail(`Besked fra hjemmesiden: ${name}`, `${name}\n${email}\n\n${text}\n`, { name, address: email });
+	return sendMail(`${pages.contact[languages[0]].subject}: ${name}`, `${name}\n${email}\n\n${text}\n`, { name, address: email });
 }
 
 /** Only the site's declared mailbox can receive mail. Keep visitor data out of error reports. */
 export async function sendMail(subject: string, text: string, replyTo?: { name: string; address: string }): Promise<boolean> {
+	// Opening the contact page needs no mail libraries.
+	const { sendMail: deliver } = await import('./mail.js');
 	return deliver({ from: siteName, to: CONTACT_TO, subject, text, replyTo, silent: !replyTo });
 }

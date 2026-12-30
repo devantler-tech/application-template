@@ -14,34 +14,35 @@ test.beforeEach(() => {
 // The form is a plain form, so it has to work for everybody without scripts.
 test.use({ javaScriptEnabled: false });
 
-const contact = pages.contact.da.path;
+const contact = pages.contact[languages[0]].path;
 
-test('a visitor can correct a message and send it once', async ({ page }) => {
-	await page.goto(contact);
-	await page.getByLabel('Navn').fill('Åse');
-	await page.getByLabel('Mailadresse').fill('aase');
-	await page.getByLabel('Besked').fill('Hvad koster det?');
-	await page.getByRole('button', { name: 'Send besked' }).click();
-	await expect(page.getByRole('alert')).toContainText('ikke sendt endnu');
-	await expect(page.getByLabel('Mailadresse')).toHaveAccessibleDescription('Skriv en mailadresse, vi kan svare på.');
-	await expect(page.getByLabel('Besked')).toHaveValue('Hvad koster det?');
-	expect(mail.mails).toHaveLength(0);
-
-	await page.getByLabel('Mailadresse').fill('aase@example.invalid');
-	await page.getByRole('button', { name: 'Send besked' }).click();
-	await expect(page.getByRole('status')).toHaveText('Tak for din besked. Den er sendt.');
-	await page.reload();
-	await expect(page.getByRole('status')).toBeVisible();
-	expect(mail.mails).toHaveLength(1);
-	expect(mail.mails[0].content).toContain('Hvad koster det?');
-});
-
-const words = {
+const words: Record<string, { name: string; email: string; text: string; send: string; failed: string }> = {
 	da: { name: 'Navn', email: 'Mailadresse', text: 'Besked', send: 'Send besked', failed: 'blev ikke sendt' },
 	en: { name: 'Name', email: 'Email address', text: 'Message', send: 'Send message', failed: 'was not sent' }
 };
 for (const language of languages) {
-	const { name, email, text, send, failed } = words[language];
+	const form = pages.contact[language];
+	const { name, email, text, send, failed } = words[language] ?? form;
+
+	test(`a visitor can correct a message and send it once (${language})`, async ({ page }) => {
+		await page.goto(form.path);
+		await page.getByLabel(name).fill('Åse');
+		await page.getByLabel(email).fill('aase');
+		await page.getByLabel(text).fill('Hvad koster det?');
+		await page.getByRole('button', { name: send }).click();
+		await expect(page.getByRole('alert')).toContainText(language === 'da' ? 'ikke sendt endnu' : form.check);
+		await expect(page.getByLabel(email)).toHaveAccessibleDescription(language === 'da' ? 'Skriv en mailadresse, vi kan svare på.' : form.wrongEmail);
+		await expect(page.getByLabel(text)).toHaveValue('Hvad koster det?');
+		expect(mail.mails).toHaveLength(0);
+
+		await page.getByLabel(email).fill('aase@example.invalid');
+		await page.getByRole('button', { name: send }).click();
+		await expect(page.getByRole('status')).toHaveText(language === 'da' ? 'Tak for din besked. Den er sendt.' : form.sent);
+		await page.reload();
+		await expect(page.getByRole('status')).toBeVisible();
+		expect(mail.mails).toHaveLength(1);
+		expect(mail.mails[0].content).toContain('Hvad koster det?');
+	});
 
 	test(`a message that could not be sent stays in the form (${language})`, async ({ page }) => {
 		mail.refuse = true;
@@ -60,12 +61,14 @@ test.describe('with scripts', () => {
 	// The accessibility check is a script itself.
 	test.use({ javaScriptEnabled: true });
 
-	test('the marked fields work for everyone', async ({ page }) => {
-		await page.goto(contact);
-		await page.getByRole('button', { name: 'Send besked' }).click();
-		await expect(page.getByRole('alert')).toBeVisible();
-		expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-	});
+	for (const language of languages) {
+		test(`the marked fields work for everyone (${language})`, async ({ page }) => {
+			await page.goto(pages.contact[language].path);
+			await page.getByRole('button', { name: words[language]?.send ?? pages.contact[language].send }).click();
+			await expect(page.getByRole('alert')).toBeVisible();
+			expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+		});
+	}
 });
 
 test('another website can not send the form', async ({ request }) => {

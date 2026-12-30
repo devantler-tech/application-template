@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { comingDays, hours, hoursProblems, structuredHours, type Hours } from './hours.js';
+import { byLanguage, languages } from './text.js';
 
 const day = [{ start: '09:00', end: '17:00' }];
 const shop: Hours = {
 	week: [[{ start: '09:00', end: '12:00' }, { start: '13:00', end: '17:30' }], day, day, day, [{ start: '09:00', end: '24:00' }], [], []],
 	days: [
-		{ date: '2027-12-31', periods: [{ start: '09:00', end: '12:00' }], texts: { da: 'Nytårsaften', en: 'New Year’s Eve' } },
-		{ date: '2027-12-24', periods: [], texts: { da: 'Juleaften', en: 'Christmas Eve' } }
+		{ date: '2027-12-31', periods: [{ start: '09:00', end: '12:00' }], texts: byLanguage((language: string) => language === 'da' ? 'Nytårsaften' : 'New Year’s Eve') },
+		{ date: '2027-12-24', periods: [], texts: byLanguage((language: string) => language === 'da' ? 'Juleaften' : 'Christmas Eve') }
 	]
 };
 
@@ -29,7 +30,7 @@ describe('opening hours', () => {
 		['a date that does not exist', { ...shop, days: [{ ...shop.days[0], date: '2027-02-30' }] }, '2027-02-30: write a real date'],
 		['a date twice', { ...shop, days: [shop.days[0], shop.days[0]] }, '2027-12-31: this date is there twice'],
 		['a wrong time on another day', { ...shop, days: [{ ...shop.days[0], periods: [{ start: '09:00', end: '25:00' }] }] }, '2027-12-31: write times'],
-		['another day without a reason', { ...shop, days: [{ ...shop.days[0], texts: { da: ' ', en: 'New Year’s Eve' } }] }, '2027-12-31: say why in 1 to 60 characters (da)']
+		['another day without a reason', { ...shop, days: [{ ...shop.days[0], texts: { ...shop.days[0].texts, [languages[0]]: ' ' } }] }, `2027-12-31: say why in 1 to 60 characters (${languages[0]})`]
 	])('are refused with %s', (_, wrong, problem) => {
 		expect(hoursProblems(wrong)).toEqual([expect.stringContaining(problem)]);
 	});

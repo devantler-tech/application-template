@@ -1,5 +1,5 @@
 import data from './hours.json' with { type: 'json' };
-import { absolute, company, languages, shareImage, siteName, type Language } from './site.ts';
+import { absolute, company, languages, shareImage, siteName } from './site.ts';
 
 /** Times such as 09:00. An end can also be 24:00. */
 export interface Period {
@@ -11,7 +11,7 @@ export interface Period {
 export interface OtherDay {
 	date: string;
 	periods: Period[];
-	texts: Record<Language, string>;
+	texts: Record<string, string>;
 }
 
 export interface Hours {
@@ -57,7 +57,7 @@ export function hoursProblems({ week, days }: Hours): string[] {
 		seen.add(date);
 		problems.push(...periodProblems(date, periods));
 		for (const language of languages) {
-			if (!texts[language]?.trim() || texts[language].length > 60) problems.push(`${date}: say why in 1 to 60 characters (${language})`);
+			if (!texts?.[language]?.trim() || texts[language].length > 60) problems.push(`${date}: say why in 1 to 60 characters (${language})`);
 		}
 	}
 	return problems;

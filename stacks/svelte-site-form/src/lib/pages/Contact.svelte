@@ -4,51 +4,22 @@
 
 	let { language }: { language: Language } = $props();
 
-	const texts = {
-		da: {
-			title: 'Kontakt',
-			intro: 'Pladsholder: Skriv, hvad en besked gerne må fortælle, og hvor hurtigt I svarer.',
-			name: 'Navn',
-			email: 'Mailadresse',
-			text: 'Besked',
-			send: 'Send besked',
-			sent: 'Tak for din besked. Den er sendt.',
-			check: 'Beskeden er ikke sendt endnu. Ret de markerede felter.',
-			failed: 'Beskeden blev ikke sendt. Din tekst står her stadig. Prøv igen om lidt, eller skriv til',
-			wrong: { name: 'Skriv dit navn med højst 100 tegn.', email: 'Skriv en mailadresse, vi kan svare på.', text: 'Skriv en besked på højst 5.000 tegn.' },
-			byEmail: 'Du kan også skrive til',
-			privacy: 'Sådan passer vi på dine oplysninger'
-		},
-		en: {
-			title: 'Contact',
-			intro: 'Placeholder: Say what a message should tell you, and how soon you answer.',
-			name: 'Name',
-			email: 'Email address',
-			text: 'Message',
-			send: 'Send message',
-			sent: 'Thank you for your message. It has been sent.',
-			check: 'The message has not been sent yet. Correct the marked fields.',
-			failed: 'The message was not sent. Your text is still here. Try again in a moment, or write to',
-			wrong: { name: 'Write your name, with 100 characters at most.', email: 'Write an email address we can answer.', text: 'Write a message of 5,000 characters at most.' },
-			byEmail: 'You can also write to',
-			privacy: 'How we look after your details'
-		}
-	};
 	const fields = [
 		{ name: 'name', type: 'text', autocomplete: 'name' },
 		{ name: 'email', type: 'email', autocomplete: 'email' }
 	] as const;
 
-	let text = $derived(texts[language]);
+	let text = $derived(pages.contact[language]);
+	let errors = $derived({ name: text.wrongName, email: text.wrongEmail, text: text.wrongText });
 	let form = $derived(page.form as { message: Record<string, string>; wrong: string[]; failed: boolean } | null);
 	const describedBy = (name: string) => (form?.wrong.includes(name) ? `${name}-wrong` : undefined);
 </script>
 
 {#snippet wrong(name: 'name' | 'email' | 'text')}
-	{#if form?.wrong.includes(name)}<p class="wrong" id="{name}-wrong">{text.wrong[name]}</p>{/if}
+	{#if form?.wrong.includes(name)}<p class="wrong" id="{name}-wrong">{errors[name]}</p>{/if}
 {/snippet}
 
-<h1>{text.title}</h1>
+<h1>{text.menu}</h1>
 {#if page.data.sent}
 	<p role="status">{text.sent}</p>
 {:else}

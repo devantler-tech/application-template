@@ -4,6 +4,7 @@
 
 Din hjemmeside har en kontaktformular, så den kan ikke nøjes med filer hos en udbyder. Et lille program tager imod
 beskederne og sender dem til dig. Programmet er lavet til Devantler Techs hosting, og mailen kan kun sendes derfra.
+Prøv at sende en besked på hvert sprog. Tjek svaret på siden, og se, om mailen kommer frem.
 
 Vil du selv stå for hosting, er der to veje:
 
@@ -19,6 +20,7 @@ Vil du selv stå for hosting, er der to veje:
 
 Your website has a contact form, so files at a provider aren't enough. A small program takes the messages and sends
 them to you. It is made for Devantler Tech's hosting, and email can only be sent from there.
+Send a message in each language. Check the reply on the page and look for the email.
 
 If you want to take care of the hosting yourself, there are two ways:
 

@@ -1,11 +1,10 @@
 <script lang="ts">
+	import { words } from '#lib/text.js';
 	import { pages, posts, sitePages, type Language, type Post } from '#lib/site.js';
 
 	let { language, post }: { language: Language; post?: Post } = $props();
 
-	const formats = { da: 'da-DK', en: 'en-GB' };
-	const back = { da: 'Alle nyheder', en: 'All news' };
-	const day = (date: string) => new Date(date).toLocaleDateString(formats[language], { dateStyle: 'long', timeZone: 'UTC' });
+	const day = (date: string) => new Date(date).toLocaleDateString(words[language].locale, { dateStyle: 'long', timeZone: 'UTC' });
 	const pathOf = (wanted: Post) => sitePages.find(({ post }) => post?.id === wanted.id)?.texts[language].path;
 </script>
 
@@ -16,7 +15,7 @@
 	{#each post.texts[language].text.split(/\n\s*\n/) as paragraph, index (index)}
 		<p>{paragraph}</p>
 	{/each}
-	<p><a href={pages.news[language].path}>{back[language]}</a></p>
+	<p><a href={pages.news[language].path}>{pages.news[language].back}</a></p>
 {:else}
 	<h1>{pages.news[language].menu}</h1>
 	<ul>
