@@ -79,8 +79,9 @@ export function reader(start) {
 					if (size > maxBytes) throw new Error('The answer is too large.');
 					chunks.push(chunk);
 				}
-				const type = (headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
-				return { url, body: Buffer.concat(chunks), type };
+				const header = headers['content-type'] ?? '';
+				const type = header.split(';')[0].trim().toLowerCase();
+				return { url, body: Buffer.concat(chunks), type, charset: /charset\s*=\s*["']?([\w-]+)/i.exec(header)?.[1] };
 			} finally {
 				response.destroy();
 			}

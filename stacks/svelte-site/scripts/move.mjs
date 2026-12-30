@@ -11,6 +11,17 @@ const maxPhoto = 20_000_000;
 // A page often links to a larger photo. It is not a page, and nobody needs its old address.
 const media = /\.(avif|gif|ico|jpe?g|mp3|mp4|png|svg|webm|webp)$/i;
 
+// An old page is often not UTF-8. Reading it as UTF-8 would lose æ, ø and å for good.
+function decode(body, charset) {
+	const named = charset ?? /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(body.toString('latin1', 0, 1024))?.[1];
+	try {
+		return new TextDecoder(named ?? 'utf-8', { fatal: !named }).decode(body);
+	} catch {
+		// Nothing named, or a name that doesn't exist. This is what browsers fall back to in Denmark.
+		return new TextDecoder('windows-1252').decode(body);
+	}
+}
+
 // Run only our own code in a blank, offline tab. Never put the old document in the tab.
 function extract(source) {
 	const doc = new DOMParser().parseFromString(source, 'text/html');
@@ -122,8 +133,8 @@ export async function move(start, root = '.') {
 				console.warn(`${href} — ${error.message}`);
 				continue;
 			}
-			const { body, url } = answer;
-			const draft = await page.evaluate(extract, body.toString());
+			const { body, url, charset } = answer;
+			const draft = await page.evaluate(extract, decode(body, charset));
 			if (followLinks) add(draft.links, url);
 			const files = new Set();
 			for (const src of draft.photos) {

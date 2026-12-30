@@ -23,7 +23,7 @@ test('each redirect stays on the same origin and waits its turn, including a loo
 	const start = await fixture(t, (req, res) => {
 		requests++;
 		if (req.url === '/end') return res.end('Done');
-		res.writeHead(302, { location: targets.shift() ?? req.url }).end();
+		res.writeHead(302, { location: targets.shift() ?? '/' }).end();
 	});
 	const read = reader(start);
 	while (targets.length) await assert.rejects(read(start, 100), /same website/);

@@ -85,6 +85,31 @@ test('follows menu links without a sitemap and keeps only words and a clean copy
 	await assert.rejects(move(start, root), { code: 'EEXIST' });
 });
 
+test('keeps Danish letters from old pages, whatever they are saved as', async (t) => {
+	const { root, read } = await draft(t);
+	const pages = {
+		'/header': ['text/html; charset=ISO-8859-1', '', 'latin1'],
+		'/meta': ['text/html', '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">', 'latin1'],
+		'/silent': ['text/html', '', 'latin1'],
+		'/unknown': ['text/html; charset=nonsense', '', 'latin1'],
+		'/today': ['text/html', '<meta charset="utf-8">', 'utf8'],
+		'/plain': ['text/html', '', 'utf8']
+	};
+	const start = await fixture(t, (req, res) => {
+		if (req.url === '/sitemap.xml') {
+			const urls = Object.keys(pages).map((path) => `<url><loc>${new URL(path, start)}</loc></url>`);
+			return res.end(`<urlset>${urls.join('')}</urlset>`);
+		}
+		const [type, meta, encoding] = pages[req.url];
+		res.setHeader('content-type', type);
+		res.end(Buffer.from(`${meta}<title>Rødgrød</title><p>Æbler på en ø</p>`, encoding));
+	});
+	await move(start, root);
+	for (const [index, path] of Object.keys(pages).entries()) {
+		assert.match(await read(`page-${index + 1}.txt`), /Rødgrød[^]*Æbler på en ø/, path);
+	}
+});
+
 test('stops before page 51 and says so', async (t) => {
 	const { root, list } = await draft(t);
 	const warnings = t.mock.method(console, 'warn', () => {});
