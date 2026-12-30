@@ -39,7 +39,7 @@ a retry can also send again. Two emails with the same Session ID mean one order.
 
 1. In a fresh copy without the upstream origin, run `scripts/scaffold.sh svelte-site-payments --tenancy my-site`.
    Omit `--tenancy` for your own Node hosting. Use [the contact form’s sender](CONTACT-FORM.md)
-   and the same owner mailbox. Set `ORIGIN` to the public HTTPS address without a trailing slash.
+   and the same owner mailbox. Set `ORIGIN` in `deploy/payments-patch.yaml` to the public HTTPS address without a trailing slash.
    Keep Stripe’s default `checkout.stripe.com` payment page. Allow HTTPS to `api.stripe.com`.
    On the platform the mail sender also enables the required DNS lookups.
 2. Follow [Website](WEBSITE.md). Set `shareImage` to your own picture or to `/share.jpg` before running

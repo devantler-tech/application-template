@@ -5,11 +5,6 @@
 - op: add
   path: /spec/template/spec/containers/0/env/-
   value:
-    name: ORIGIN
-    value: https://REPLACE_ME.platform.devantler.tech
-- op: add
-  path: /spec/template/spec/containers/0/env/-
-  value:
     name: CONTACT_TO
     value: hej@example.invalid
 - op: add
