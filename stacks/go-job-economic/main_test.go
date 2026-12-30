@@ -148,21 +148,26 @@ func TestLostReply(t *testing.T) {
 	t.Parallel()
 
 	server := &fakeEconomic{}
-	api := offline(transport(func(req *http.Request) (*http.Response, error) {
-		response, err := server.RoundTrip(req)
-		if req.Method == http.MethodPost {
-			_ = response.Body.Close()
-
-			return nil, io.ErrUnexpectedEOF
-		}
-
-		return response, err
-	}))
+	api := answerWrites(server, func() (*http.Response, error) { return nil, io.ErrUnexpectedEOF })
 	checkBatch(t, api, sampleShop{}, 0, skipped)
 
 	if server.posts != 1 || len(server.invoices) != 1 {
 		t.Fatal("retried a committed write")
 	}
+}
+
+// answerWrites stores every draft, then replaces what the job hears about it.
+func answerWrites(server *fakeEconomic, answer func() (*http.Response, error)) client {
+	return offline(transport(func(req *http.Request) (*http.Response, error) {
+		response, err := server.RoundTrip(req)
+		if req.Method == http.MethodPost {
+			_ = response.Body.Close()
+
+			return answer()
+		}
+
+		return response, err
+	}))
 }
 
 func testLogger(buffer io.Writer) *slog.Logger {

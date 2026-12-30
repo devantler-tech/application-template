@@ -299,23 +299,22 @@ func TestFailedReads(t *testing.T) {
 func TestValidationError(t *testing.T) {
 	t.Parallel()
 
-	server := &fakeEconomic{}
-	api := offline(transport(func(req *http.Request) (*http.Response, error) {
-		if req.Header.Get("Idempotency-Key") == "draft-12345-2" {
-			_ = req.Body.Close()
+	const refusal = `{"httpStatusCode":400,"message":"Validation error.",
+        "errors":{"customer":{"errors":[{"errorCode":"E06000","value":"Imaginary Lane 25.03"}]}}}`
 
-			return reply(
-				http.StatusBadRequest,
-				`{"httpStatusCode":400,"message":"Validation error.",
-            "errors":{"customer":{"errors":[{"errorCode":"E06000","value":"Imaginary Lane 25.03"}]}}}`,
-			), nil
+	server := &fakeEconomic{}
+	refuseSecond := func(req *http.Request) (*http.Response, error) {
+		if req.Header.Get("Idempotency-Key") != "draft-12345-2" {
+			return server.RoundTrip(req)
 		}
 
-		return server.RoundTrip(req)
-	}))
+		_ = req.Body.Close()
+
+		return reply(http.StatusBadRequest, refusal), nil
+	}
 	checkBatch(
 		t,
-		api,
+		offline(transport(refuseSecond)),
 		orders{sample(t, 1), sample(t, 2), sample(t, 3)},
 		1,
 		"made=2 existing=0 refused=1",
@@ -336,26 +335,20 @@ func TestWrongTotal(t *testing.T) {
 
 			server := &fakeEconomic{}
 
-			api := offline(transport(func(req *http.Request) (*http.Response, error) {
-				response, err := server.RoundTrip(req)
-				if req.Method == http.MethodPost {
-					_ = response.Body.Close()
-					saved := &server.invoices[0]
+			api := answerWrites(server, func() (*http.Response, error) {
+				saved := &server.invoices[0]
 
-					switch field {
-					case "net":
-						saved.Net = "20.03"
-					case "vat":
-						saved.VAT = "5.02"
-					case "gross":
-						saved.Gross = "25.04"
-					}
-
-					response = server.created(0, false)
+				switch field {
+				case "net":
+					saved.Net = "20.03"
+				case "vat":
+					saved.VAT = "5.02"
+				case "gross":
+					saved.Gross = "25.04"
 				}
 
-				return response, err
-			}))
+				return server.created(0, false), nil
+			})
 			for range 2 {
 				checkBatch(t, api, sampleShop{}, 1, rejected, "check existing invoice")
 			}
