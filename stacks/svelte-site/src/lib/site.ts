@@ -10,6 +10,7 @@ export const draft: boolean = true;
 // Set it to false for a finished site that search engines should leave out, such as an example.
 export const searchable: boolean = true;
 
+// visitor-statistics:begin
 // Set these values only for a site that has the visitor statistics add-on.
 export const visitorStatistics: {
 	origin: string;
@@ -17,6 +18,7 @@ export const visitorStatistics: {
 	operator: string;
 	retention: Record<Language, string>;
 } | undefined = undefined;
+// visitor-statistics:end
 
 export const siteUrl = 'https://example.invalid';
 export const siteName = 'Pladsholder';

@@ -114,16 +114,16 @@ rewrite() {
 	mv "$file.scaffold.$$" "$file"
 }
 
-# A marker is a `# <tag>:begin` / `# <tag>:end` or `<!-- <tag>:begin -->` /
-# `<!-- <tag>:end -->` line around a block, or a `# <tag>` suffix on a single line.
+# A block marker uses `#`, `//`, or HTML comments around the block.
+# A single-line marker is a `# <tag>` suffix.
 
 # drop <tag> <file> — delete every block and line marked <tag>, and squeeze the
 # blank lines left behind: one at most between lines, none at the start or end.
 drop() {
 	# shellcheck disable=SC2016
 	rewrite "$2" '
-		$0 ~ "(#|<!--) " tag ":begin" { skip = 1; next }
-		$0 ~ "(#|<!--) " tag ":end" { skip = 0; next }
+		$0 ~ "(#|//|<!--) " tag ":begin" { skip = 1; next }
+		$0 ~ "(#|//|<!--) " tag ":end" { skip = 0; next }
 		skip { next }
 		$0 ~ " # " tag "$" { next }
 		/^$/ { blank = 1; next }
@@ -135,7 +135,7 @@ drop() {
 keep() {
 	# shellcheck disable=SC2016
 	rewrite "$2" '
-		$0 ~ "(#|<!--) " tag ":(begin|end)" { next }
+		$0 ~ "(#|//|<!--) " tag ":(begin|end)" { next }
 		{ sub(" # " tag "$", ""); print }
 	' -v tag="$1"
 }
@@ -194,6 +194,12 @@ copy_stack_files() (
 			continue
 			;;
 		esac
+		case "$stack:$file" in
+		svelte-site-form:./visitor-statistics/* | svelte-site-form:./docs/VISITOR-STATISTICS.md | \
+			svelte-site-form:./e2e/visitor-statistics.spec.ts | svelte-site-form:./scripts/prepare-visitor-statistics.test.mjs)
+			continue
+			;;
+		esac
 		mkdir -p "$(dirname -- "$file")"
 		cp "$source_dir/$file" "$file"
 	done
@@ -224,6 +230,7 @@ else
 		rm -r src/routes src/lib/server
 		if [ "$stack" = svelte-site-form ]; then
 			copy_stack_files stacks/svelte-site
+			drop visitor-statistics src/lib/site.ts
 			rm nginx.conf
 			cp stacks/svelte/Dockerfile Dockerfile
 			substitute 's#/app/package.json ./#/app/package.json /app/server.js ./#; s#"build/index.js"#"server.js"#' Dockerfile
@@ -232,6 +239,9 @@ else
 		;;
 	esac
 	copy_stack_files "$source_dir"
+	if [ "$stack" = svelte-site ]; then
+		keep visitor-statistics src/lib/site.ts
+	fi
 
 	# The stack's CI job is everything after `jobs:` in its ci-job.yaml.
 	awk 'found { print } /^jobs:$/ { found = 1 }' "stacks/$package_stack/.github/workflows/ci-job.yaml" >"$work/job.yaml"

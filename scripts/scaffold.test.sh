@@ -291,9 +291,15 @@ check_svelte_entries() {
 check_svelte_site() {
 	dir=$1
 	check_svelte "$dir"
-	for path in pictures.config.ts e2e/look.ts e2e/share.ts docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh src/lib/site.ts src/lib/pages/Privacy.svelte static/favicon.svg playwright.config.ts; do
+	for path in pictures.config.ts e2e/look.ts e2e/share.ts docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh src/lib/site.ts src/lib/pages/Privacy.svelte static/favicon.svg playwright.config.ts \
+		docs/VISITOR-STATISTICS.md visitor-statistics/prepare.mjs e2e/visitor-statistics.spec.ts scripts/prepare-visitor-statistics.test.mjs; do
 		[ -f "$dir/$path" ] || fail "$label: website file $path is missing"
 	done
+	grep -q '^export const visitorStatistics[[:space:]:=]' "$dir/src/lib/site.ts" ||
+		fail "$label: src/lib/site.ts is missing the visitor statistics settings"
+	if grep -Eq 'visitor-statistics:(begin|end)' "$dir/src/lib/site.ts"; then
+		fail "$label: src/lib/site.ts still contains visitor statistics scaffold markers"
+	fi
 	for path in src/lib/server src/routes/+page.svelte src/routes/+page.server.ts; do
 		[ ! -e "$dir/$path" ] || fail "$label: $path belongs to a stack with a server"
 	done
@@ -314,12 +320,16 @@ check_svelte_site() {
 check_svelte_site_form() {
 	dir=$1
 	check_svelte "$dir"
-	for path in pictures.config.ts e2e/look.ts e2e/share.ts docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh docs/CONTACT-FORM.md src/lib/pages/Privacy.svelte src/lib/server/contact.ts server.js; do
+	for path in pictures.config.ts e2e/look.ts e2e/share.ts docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh docs/CONTACT-FORM.md src/lib/site.ts src/lib/pages/Privacy.svelte src/lib/server/contact.ts server.js; do
 		[ -f "$dir/$path" ] || fail "$label: website file $path is missing"
 	done
-	for path in nginx.conf src/lib/server/flags.ts src/routes/+page.svelte; do
+	for path in nginx.conf src/lib/server/flags.ts src/routes/+page.svelte \
+		docs/VISITOR-STATISTICS.md visitor-statistics e2e/visitor-statistics.spec.ts scripts/prepare-visitor-statistics.test.mjs; do
 		[ ! -e "$dir/$path" ] || fail "$label: $path does not belong to a website with a form"
 	done
+	if grep -Eq 'visitorStatistics|visitor-statistics:(begin|end)' "$dir/src/lib/site.ts"; then
+		fail "$label: src/lib/site.ts still contains visitor statistics settings or scaffold markers"
+	fi
 	yq -e '.jobs.stack.steps[] | select((.run // "") | contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
 		fail "$label: the scaffold has no browser tests in CI"
 	if [ -d "$dir/deploy" ]; then
