@@ -6,7 +6,7 @@ the template locally.
 
 ## What the scaffold changes
 
-`scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|svelte-site-form|none|manifests> [--tenancy] [name]` runs once in a repository created from
+`scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]` runs once in a repository created from
 this template. `name` defaults to the checkout's directory name and must be a DNS-1123 label equal
 to the repository name.
 
@@ -23,7 +23,8 @@ to the repository name.
 - **Website.** `svelte-site` starts from the `svelte` stack without its server. With `--tenancy` it leaves
   the database, the secrets and their network rules out of `deploy/`, because finished files need none.
   `svelte-site-form` lays a contact form over it, runs it on Node instead of nginx, and adds the account that
-  signs in to send mail.
+  signs in to send mail. `svelte-site-payments` adds a shop and uses the same sender. A tenant gets
+  two Stripe secrets from OpenBao and HTTPS access to Stripe. It needs no database.
 - **Tenancy.** With `--tenancy` the application stays a platform tenant: `deploy/`, `cd.yaml`,
   the image's Dependabot entry, `renovate.json` and the CI jobs that guard the image and manifests
   stay, and

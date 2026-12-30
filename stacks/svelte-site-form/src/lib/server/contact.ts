@@ -10,7 +10,7 @@ export interface Message {
 }
 
 export const longest: Record<keyof Message, number> = { name: 100, email: 254, text: 5000 };
-// The most messages the site sends in an hour, whoever they come from, so that nobody can fill the mailbox.
+// The most messages the contact form sends per hour, whoever writes them.
 export const hourlyLimit = 30;
 
 const address = /^[^\s@<>()[\]\\,;:"]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
@@ -40,6 +40,11 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 		return false;
 	}
 	sentAt.push(now);
+	return sendMail(`Besked fra hjemmesiden: ${name}`, `${name}\n${email}\n\n${text}\n`, { name, address: email });
+}
+
+/** Only the site's declared mailbox can receive mail. Keep visitor data out of error reports. */
+export async function sendMail(subject: string, text: string, replyTo?: { name: string; address: string }): Promise<boolean> {
 	// It signs in with the token that the pod gets, so there is no password.
 	const sesClient = new SESv2Client({
 		maxAttempts: 1,
@@ -50,9 +55,9 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 		await transport.sendMail({
 			from: { name: siteName, address: `${CONTACT_PROJECT}@send.devantler.tech` },
 			to: CONTACT_TO,
-			replyTo: { name, address: email },
-			subject: `Besked fra hjemmesiden: ${name}`,
-			text: `${name}\n${email}\n\n${text}\n`,
+			replyTo,
+			subject,
+			text,
 			// Amazon refuses a message without any of these.
 			ses: {
 				TenantName: CONTACT_PROJECT,
@@ -63,7 +68,7 @@ export async function sendMessage({ name, email, text }: Message): Promise<boole
 		return true;
 	} catch (reason) {
 		// The name alone: the error itself can hold an address.
-		console.error('Contact form: the message was not sent', (reason as Error).name);
+		if (replyTo) console.error('Contact form: the message was not sent', (reason as Error).name);
 		return false;
 	} finally {
 		sesClient.destroy();
