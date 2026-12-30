@@ -421,8 +421,9 @@ check_svelte_site_payments() {
 			.serviceAccountName == "mail-sender" and
 			([.containers[0].env[].valueFrom.secretKeyRef | select(.name == "demo-app-secrets") | .key] |
 			sort) == ["STRIPE_KEY", "STRIPE_WEBHOOK_SECRET"] and
-			any(.containers[0].env[]; .name == "ORIGIN" and .value == "https://demo-app.platform.devantler.tech")' "$work/shop.json" >/dev/null ||
-			fail "$label: the shop needs the mail sender, both Stripe secrets and its address"
+			any(.containers[0].env[]; .name == "SHOP_ADDRESS" and .value == "https://demo-app.platform.devantler.tech") and
+			all(.containers[0].env[]; .name != "ORIGIN")' "$work/shop.json" >/dev/null ||
+			fail "$label: the shop needs the mail sender, both Stripe secrets and its address, and must take orders at every address"
 		jq -e '[.[] | select(.kind == "ExternalSecret") | .spec.data[] | select(.remoteRef.key == "apps/demo-app/config") |
 			.secretKey] | sort == ["STRIPE_KEY", "STRIPE_WEBHOOK_SECRET"]' "$work/shop.json" >/dev/null ||
 			fail "$label: the keys must come from the tenant"

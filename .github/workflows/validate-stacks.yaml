@@ -270,8 +270,10 @@ jobs:
             }
             docker rm --force demo-app
           done
-      - name: Use the contact form at each address of a hosted site
-        if: matrix.stack == 'svelte-site-form'
+      - name: Use the forms at each address of a hosted site
+        if: matrix.stack == 'svelte-site-form' || matrix.stack == 'svelte-site-payments'
+        env:
+          FORMS: ${{ matrix.stack == 'svelte-site-payments' && 'kontakt butik' || 'kontakt' }}
         run: |
           set -eu
           docker run --detach --name demo-app --publish 127.0.0.1:3000:3000 \
@@ -281,14 +283,16 @@ jobs:
             ! curl --fail --silent http://127.0.0.1:3000/ >/dev/null || break
             sleep 1
           done
-          # An empty message reaches the form and gets 400. A form on another website gets 403.
+          # An empty message or order reaches the form and gets 400. A form on another website gets 403.
           answer() {
             curl --silent --output /dev/null --write-out '%{http_code}' --header "Host: $1" \
-              --header "Origin: https://$2" --data 'name=' http://127.0.0.1:3000/kontakt/
+              --header "Origin: https://$2" --data 'name=' "http://127.0.0.1:3000/$3/"
           }
           for host in demo-app.platform.devantler.tech bakery.example www.bakery.example; do
-            [ "$(answer "$host" "$host")" = 400 ]
-            [ "$(answer "$host" evil.example)" = 403 ]
+            for form in $FORMS; do
+              [ "$(answer "$host" "$host" "$form")" = 400 ]
+              [ "$(answer "$host" evil.example "$form")" = 403 ]
+            done
           done
       - name: Test the standalone contact form with SMTP
         if: matrix.stack == 'svelte-site-form' || matrix.stack == 'svelte-site-payments'

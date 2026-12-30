@@ -4,7 +4,9 @@ import { draft, languages, type Language } from '#lib/site.js';
 import { deliverTo, price, products, shop, type Product } from '#lib/shop.js';
 import { sendMail } from './contact.js';
 
-const origin = process.env.ORIGIN ?? '';
+// Buyers return here from Stripe. The web server refuses forms sent from any other address than ORIGIN,
+// so a site with several addresses sets SHOP_ADDRESS and leaves ORIGIN out.
+const origin = process.env.SHOP_ADDRESS ?? process.env.ORIGIN ?? '';
 // The stand-ins have fixed loopback addresses. Never send a real key to them or use their signing secret online.
 const local = STRIPE_KEY === 'rk_test_local' && STRIPE_WEBHOOK_SECRET === 'whsec_local' && /^http:\/\/127\.0\.0\.1:\d+$/.test(origin);
 const configured = local || (!draft &&

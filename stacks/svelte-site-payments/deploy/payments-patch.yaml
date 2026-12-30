@@ -1,8 +1,8 @@
-# The one address of the shop: buyers return to it, and Stripe reports its payments to it. docs/PAYMENTS.md says what to set.
+# Buyers return to this address from Stripe. They can order at every address of the shop. docs/PAYMENTS.md says what to set.
 - op: add
   path: /spec/template/spec/containers/0/env/-
   value:
-    name: ORIGIN
+    name: SHOP_ADDRESS
     value: https://REPLACE_ME.platform.devantler.tech
 - op: add
   path: /spec/template/spec/containers/0/env/-

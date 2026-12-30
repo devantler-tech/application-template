@@ -44,7 +44,8 @@ beforeEach(async () => {
 		'line_items[0][price_data][currency]': 'dkk', mode: 'payment'
 	}) });
 	mail = await startMailServer();
-	vi.stubEnv('ORIGIN', site);
+	vi.stubEnv('SHOP_ADDRESS', site);
+	vi.stubEnv('ORIGIN', undefined);
 	vi.stubEnv('AWS_ENDPOINT_URL_SESV2', `http://127.0.0.1:${mail.port}`);
 	vi.stubEnv('AWS_REGION', 'eu-central-1');
 	vi.stubEnv('AWS_ACCESS_KEY_ID', 'test');
