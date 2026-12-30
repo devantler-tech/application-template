@@ -30,6 +30,7 @@ jobs:
         stack:
           - go
           - go-job
+          - go-job-economic
           - dotnet
           - svelte
           - svelte-entries
@@ -90,7 +91,7 @@ jobs:
       - name: 🧪 Test Go
         if: startsWith(matrix.stack, 'go')
         working-directory: ${{ env.APP }}
-        run: go test -race ./...
+        run: go test -race -count=1 ./...
       - name: 🧹 Lint Go
         if: startsWith(matrix.stack, 'go')
         uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
@@ -99,23 +100,6 @@ jobs:
           version: v2.14.0
           working-directory: ${{ env.APP }}
           verify: false
-      - name: 🧪 Build and run the standalone Go job
-        if: matrix.stack == 'go-job'
-        run: |
-          set -eu
-          plain="${RUNNER_TEMP}/plain-job"
-          mkdir -p "${plain}"
-          git archive HEAD | tar -x -C "${plain}"
-          sh "${plain}/scripts/scaffold.sh" go-job demo-app
-          cd "${plain}"
-          go test ./...
-          go build -o demo-app .
-          output="$(./demo-app 2>&1)" || {
-            printf '%s\n' "${output}"
-            exit 1
-          }
-          printf '%s\n' "${output}"
-          grep -E 'transfer complete.*records=1$' <<<"${output}"
 
       - name: 🧪 Build and test .NET
         if: matrix.stack == 'dotnet'
@@ -173,7 +157,7 @@ jobs:
       # The settings deploy/deployment.yaml enforces: non-root user 1000, a
       # read-only root filesystem with a writable /tmp, and no capabilities.
       - name: 🚦 Serve GET /
-        if: matrix.stack != 'manifests' && matrix.stack != 'go-job' && (matrix.stack == 'svelte' || !startsWith(matrix.stack, 'svelte'))
+        if: matrix.stack != 'manifests' && !startsWith(matrix.stack, 'go-job') && (matrix.stack == 'svelte' || !startsWith(matrix.stack, 'svelte'))
         run: |
           set -eu
           docker run --detach --name demo-app --read-only --tmpfs /tmp \
@@ -189,17 +173,36 @@ jobs:
           docker logs demo-app
           echo "::error::the image did not serve GET / on port 3000 within 30 seconds"
           exit 1
-      - name: 🚦 Run one transfer
-        if: matrix.stack == 'go-job'
+      - name: 🚦 Run the Go job standalone and in the image
+        if: startsWith(matrix.stack, 'go-job')
+        env:
+          STACK: ${{ matrix.stack }}
         run: |
           set -eu
-          output="$(timeout 30s docker run --rm --network none --read-only \
-            --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges demo-app 2>&1)" || {
-            echo "${output}"
-            exit 1
+          unset ECONOMIC_APP_SECRET_TOKEN ECONOMIC_AGREEMENT_GRANT_TOKEN
+          check_job() {
+            output="$(timeout 30s "$@" 2>&1)" || {
+              printf '%s\n' "${output}"
+              exit 1
+            }
+            printf '%s\n' "${output}"
+            if [ "${STACK}" = go-job-economic ]; then
+              grep -F 'using fake e-conomic' <<<"${output}"
+              grep -E 'made=1 existing=0 refused=0$' <<<"${output}"
+            else
+              grep -E 'transfer complete.*records=1$' <<<"${output}"
+            fi
           }
-          printf '%s\n' "${output}"
-          grep -E 'transfer complete.*records=1$' <<<"${output}"
+          plain="${RUNNER_TEMP}/plain-job"
+          mkdir -p "${plain}"
+          git archive HEAD | tar -x -C "${plain}"
+          sh "${plain}/scripts/scaffold.sh" "${STACK}" demo-app
+          cd "${plain}"
+          go test -race -count=1 ./...
+          go build -o demo-app .
+          check_job ./demo-app
+          check_job docker run --rm --network none --read-only \
+            --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges demo-app
       - name: 🚦 Test the registration image with PostgreSQL
         if: matrix.stack == 'svelte-entries'
         working-directory: ${{ env.APP }}
