@@ -194,12 +194,14 @@ copy_stack_files() (
 			continue
 			;;
 		esac
-		case "$stack:$file" in
-		svelte-site-form:./visitor-statistics/* | svelte-site-form:./docs/VISITOR-STATISTICS.md | \
-			svelte-site-form:./e2e/visitor-statistics.spec.ts | svelte-site-form:./scripts/prepare-visitor-statistics.test.mjs)
-			continue
-			;;
-		esac
+		if [ "$source_dir" = stacks/svelte-site ] && [ "$stack" != svelte-site ]; then
+			case $file in
+			./visitor-statistics/* | ./docs/VISITOR-STATISTICS.md | \
+				./e2e/visitor-statistics.spec.ts | ./scripts/prepare-visitor-statistics.test.mjs)
+				continue
+				;;
+			esac
+		fi
 		mkdir -p "$(dirname -- "$file")"
 		cp "$source_dir/$file" "$file"
 	done
@@ -239,9 +241,6 @@ else
 		;;
 	esac
 	copy_stack_files "$source_dir"
-	if [ "$stack" = svelte-site ]; then
-		keep visitor-statistics src/lib/site.ts
-	fi
 
 	# The stack's CI job is everything after `jobs:` in its ci-job.yaml.
 	awk 'found { print } /^jobs:$/ { found = 1 }' "stacks/$package_stack/.github/workflows/ci-job.yaml" >"$work/job.yaml"
@@ -293,6 +292,10 @@ else
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#" package.json package-lock.json
 		;;
 	esac
+fi
+
+if [ "$stack" = svelte-site ]; then
+	keep visitor-statistics src/lib/site.ts
 fi
 
 # The shared Go validator already runs MegaLinter, so a Go application does not
