@@ -35,6 +35,16 @@ there. Its pages then ask not to be shown in search results.
 
 Once the site is live, use `npm run register` to [register it with Google and Bing](REGISTER.md).
 
+## Add a phone number or booking page
+
+In `src/lib/site.ts`, set `company.phone` to a number visitors can call, preferably with its
+country code. Set `company.bookingUrl` to the HTTPS address of your existing booking page.
+Leave either field empty to leave that option off.
+
+The phone link appears on the contact page. When you set a booking address, the front and contact
+pages show the booking link first and keep their existing ways to get in touch.
+Explain on your privacy page that the booking service handles bookings and their information.
+
 ## Tilføj et sprog
 
 Det gælder hjemmesiden, formularen og butikken. `svelte-accounts` har sine egne sider på dansk og engelsk.

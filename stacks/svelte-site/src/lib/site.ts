@@ -1,3 +1,4 @@
+import { contactLinks } from './contact-links.ts';
 import { contact } from './contact.ts';
 import { byLanguage, languages, page, type Language } from './text.ts';
 import news from './news.json' with { type: 'json' };
@@ -17,8 +18,11 @@ export const shareImage = '/pladsholder.png';
 export const company = {
 	address: 'Pladsholder 1, 1234 Pladsholder',
 	registration: 'CVR 00000000 (pladsholder)',
-	email: 'hej@example.invalid'
+	email: 'hej@example.invalid',
+	phone: '',
+	bookingUrl: ''
 };
+export const { bookingHref, phoneHref } = contactLinks(company);
 
 export interface PageText {
 	path: string;

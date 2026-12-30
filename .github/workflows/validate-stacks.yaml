@@ -294,12 +294,16 @@ jobs:
             grep -F "${error}" "${RUNNER_TEMP}/redirects.log" || { cat "${RUNNER_TEMP}/redirects.log"; exit 1; }
           done
           rm move/redirects.json
-      # The starter has no posts and no opening hours, so both need some of their own to be tested.
-      - name: 📰 Test the news section and the opening hours
+      # Exercise the optional settings after checking the empty starter above.
+      - name: 📰 Test news, opening hours and contact options
         if: startsWith(matrix.stack, 'svelte-site')
         working-directory: ${{ env.APP }}
         run: |
           set -eu
+          cp src/lib/site.ts "${RUNNER_TEMP}/empty-contact-options"
+          sed -i "s/phone: ''/phone: '+45 12 34 56 78'/; s|bookingUrl: ''|bookingUrl: 'https://booking.example.org/visit'|" src/lib/site.ts
+          grep -F "phone: '+45 12 34 56 78'" src/lib/site.ts
+          grep -F "bookingUrl: 'https://booking.example.org/visit'" src/lib/site.ts
           mkdir -p static/nyheder
           cp static/pladsholder.png static/nyheder/aabning.png
           cat >src/lib/news.json <<'JSON'
@@ -361,6 +365,7 @@ jobs:
           fi
           npm run test:browser
           cp "${RUNNER_TEMP}/two-languages" src/lib/text.ts
+          cp "${RUNNER_TEMP}/empty-contact-options" src/lib/site.ts
           printf '[]\n' >src/lib/news.json
           printf '{ "week": [], "days": [] }\n' >src/lib/hours.json
           rm -r static/nyheder

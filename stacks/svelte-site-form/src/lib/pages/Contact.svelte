@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { company, pages, type Language } from '#lib/site.js';
+	import { bookingHref, company, pages, phoneHref, type Language } from '#lib/site.js';
+	import { words } from '#lib/text.js';
 
 	let { language }: { language: Language } = $props();
 
@@ -20,6 +21,9 @@
 {/snippet}
 
 <h1>{text.menu}</h1>
+{#if bookingHref}
+	<p><a class="action" href={bookingHref}>{words[language].book}</a></p>
+{/if}
 {#if page.data.sent}
 	<p role="status">{text.sent}</p>
 {:else}
@@ -45,6 +49,9 @@
 		<button class="action">{text.send}</button>
 	</form>
 	<p>{text.byEmail} <a href="mailto:{company.email}">{company.email}</a>.</p>
+{/if}
+{#if phoneHref}
+	<p><a href={phoneHref}>{words[language].call} {company.phone}</a></p>
 {/if}
 <p><a href={pages.privacy[language].path}>{text.privacy}</a></p>
 
