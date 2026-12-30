@@ -291,7 +291,7 @@ check_svelte_entries() {
 check_svelte_site() {
 	dir=$1
 	check_svelte "$dir"
-	for path in docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh src/lib/site.ts src/lib/pages/Privacy.svelte static/favicon.svg playwright.config.ts; do
+	for path in pictures.config.ts e2e/look.ts e2e/share.ts docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh src/lib/site.ts src/lib/pages/Privacy.svelte static/favicon.svg playwright.config.ts; do
 		[ -f "$dir/$path" ] || fail "$label: website file $path is missing"
 	done
 	for path in src/lib/server src/routes/+page.svelte src/routes/+page.server.ts; do
@@ -314,7 +314,7 @@ check_svelte_site() {
 check_svelte_site_form() {
 	dir=$1
 	check_svelte "$dir"
-	for path in docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh docs/CONTACT-FORM.md src/lib/pages/Privacy.svelte src/lib/server/contact.ts server.js; do
+	for path in pictures.config.ts e2e/look.ts e2e/share.ts docs/WEBSITE.md docs/PUT-ONLINE.md docs/NEWS.md docs/HOURS.md .github/workflows/update-news.yaml .github/scripts/propose-news.sh docs/CONTACT-FORM.md src/lib/pages/Privacy.svelte src/lib/server/contact.ts server.js; do
 		[ -f "$dir/$path" ] || fail "$label: website file $path is missing"
 	done
 	for path in nginx.conf src/lib/server/flags.ts src/routes/+page.svelte; do
