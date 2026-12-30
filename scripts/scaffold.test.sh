@@ -351,6 +351,8 @@ check_svelte_site_payments() {
 	done
 	yq -e '.jobs.stack.steps[] | select((.run // "") | contains("npm run test:browser"))' "$dir/.github/workflows/ci.yaml" >/dev/null ||
 		fail "$label: CI does not test the shop in a browser"
+	jq -e '.scripts.build == "node check-shop.mjs && vite build && node src/lib/redirects.ts"' "$dir/package.json" >/dev/null ||
+		fail "$label: the build must check the shop and keep the old addresses"
 	if [ -d "$dir/deploy" ]; then
 		kubectl kustomize "$dir/deploy" >"$work/shop.yaml"
 		kinds=$(yq eval-all '[.kind] | sort | join(",")' "$work/shop.yaml")
