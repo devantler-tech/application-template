@@ -41,7 +41,7 @@ jobs:
           - manifests
     steps:
       - name: 📥 Prepare read-only workspace
-        uses: devantler-tech/.github/actions/prepare-read-only-workspace@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
+        uses: devantler-tech/.github/actions/prepare-read-only-workspace@4aad542135e234b01cdc62d30ae3dbb1a3b764bf # v28.19.0
       - name: ⚙️ Set up Node
         if: startsWith(matrix.stack, 'svelte')
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -70,7 +70,7 @@ jobs:
         run: bash scripts/validate-workflow-queues.sh
       - name: Retry lost schema downloads
         if: "!startsWith(matrix.stack, 'go')"
-        uses: devantler-tech/.github/.github/actions/retry-schema-downloads@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
+        uses: devantler-tech/.github/.github/actions/retry-schema-downloads@4aad542135e234b01cdc62d30ae3dbb1a3b764bf # v28.19.0
       - name: 🧹 Lint the scaffold
         if: "!startsWith(matrix.stack, 'go')"
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
@@ -119,7 +119,7 @@ jobs:
 
       - name: 🧪 Build and test .NET
         if: matrix.stack == 'dotnet'
-        uses: devantler-tech/.github/actions/run-dotnet-tests@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
+        uses: devantler-tech/.github/actions/run-dotnet-tests@4aad542135e234b01cdc62d30ae3dbb1a3b764bf # v28.19.0
         with:
           working-directory: ${{ env.APP }}
           github-token: ""
@@ -477,7 +477,7 @@ jobs:
     steps:
       - name: 📊 Require every stack to pass
         id: checks
-        uses: devantler-tech/.github/actions/aggregate-job-checks@8f2146f5ba6fbb3b9580503049b525965ae2c3a1 # v28.17.0
+        uses: devantler-tech/.github/actions/aggregate-job-checks@4aad542135e234b01cdc62d30ae3dbb1a3b764bf # v28.19.0
         with:
           check-workflow-startup: "true"
           job-results: ${{ join(needs.*.result, ' ') }}
