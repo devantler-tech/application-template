@@ -23,7 +23,7 @@ function read<Key extends string>(language: Language, page: string, keys: Key[])
 }
 
 export const words = byLanguage((language) => read(language, 'site', [
-	'locale', 'name', 'skip', 'menu', 'missing', 'explanation', 'home', 'error', 'retry', 'hours', 'closed', 'other'
+	'locale', 'name', 'skip', 'menu', 'missing', 'explanation', 'home', 'error', 'retry', 'hours', 'closed', 'other', 'book', 'call'
 ]));
 
 export function page<Key extends string>(name: string, ...keys: Key[]) {

@@ -10,5 +10,7 @@
   "retry": "Bitte versuchen Sie es später noch einmal oder schreiben Sie an",
   "hours": "Öffnungszeiten",
   "closed": "Geschlossen",
-  "other": "Besondere Öffnungszeiten"
+  "other": "Besondere Öffnungszeiten",
+  "book": "Termin buchen",
+  "call": "Anrufen"
 }

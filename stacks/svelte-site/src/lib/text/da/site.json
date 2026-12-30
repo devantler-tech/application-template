@@ -10,5 +10,7 @@
   "retry": "Prøv igen om lidt, eller skriv til",
   "hours": "Åbningstider",
   "closed": "Lukket",
-  "other": "Særlige åbningstider"
+  "other": "Særlige åbningstider",
+  "book": "Book en tid",
+  "call": "Ring til"
 }
