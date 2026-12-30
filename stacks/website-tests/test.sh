@@ -5,6 +5,18 @@ set -eu
 fixture=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$1"
 test ! -d stacks
+
+# The deployed image serves the adapter output, including files added after Vite builds.
+serve_built_site() {
+	container=$(docker run --detach --read-only --tmpfs /tmp --user 1000:1000 --cap-drop ALL \
+		--security-opt no-new-privileges --network host --volume "$PWD/build:/usr/share/nginx/html:ro" \
+		--volume "$PWD/.svelte-kit/site-nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+		--volume "$PWD/.svelte-kit/redirects.conf:/etc/nginx/redirects.conf:ro" demo-app)
+	trap 'docker rm --force "$container"' EXIT
+	export SITE_BASE_URL=http://127.0.0.1:3000
+	curl --retry 10 --retry-connrefused --fail --silent --show-error "$SITE_BASE_URL/" >/dev/null
+}
+
 if [ ! -f src/lib/shop.ts ]; then
 	cp static/pladsholder.png static/bageri.png
 	sed -i 's/^export const draft: boolean = true;$/export const draft: boolean = false;/;
@@ -28,9 +40,11 @@ if [ ! -f server.js ]; then
 				exit 1
 			}
 		done
-		unset SITE_BASE_URL
-		VISITOR_STATISTICS_BUDGET_ORIGIN="$statistics_origin" \
-			npm run test:browser -- e2e/site.spec.ts --grep 'works for everyone|is light, fast and keeps to this site'
+		(
+			serve_built_site
+			VISITOR_STATISTICS_BUDGET_ORIGIN="$statistics_origin" \
+				npm run test:browser -- e2e/site.spec.ts --grep 'works for everyone|is light, fast and keeps to this site'
+		)
 	)
 fi
 mkdir -p static/nyheder move
@@ -42,13 +56,7 @@ npm run lint
 npm run check
 npm test
 if [ ! -f server.js ]; then
-	# Serve the plain files through the same nginx to exercise the headers as well.
-	container=$(docker run --detach --read-only --tmpfs /tmp --user 1000:1000 --cap-drop ALL \
-		--security-opt no-new-privileges --network host --volume "$PWD/build:/usr/share/nginx/html:ro" \
-		--volume "$PWD/.svelte-kit/redirects.conf:/etc/nginx/redirects.conf:ro" demo-app)
-	trap 'docker rm --force "$container"' EXIT
-	export SITE_BASE_URL=http://127.0.0.1:3000
-	curl --retry 10 --retry-connrefused --fail --silent --show-error "$SITE_BASE_URL/" >/dev/null
+	serve_built_site
 fi
 npm run test:browser
 sh "$fixture/missing.sh" .
