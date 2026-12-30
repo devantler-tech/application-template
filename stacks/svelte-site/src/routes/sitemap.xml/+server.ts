@@ -1,4 +1,4 @@
-import { absolute, languages, sitePages } from '#lib/site.js';
+import { absolute, languages, sitePages } from '#lib/site.ts';
 
 export const prerender = true;
 
