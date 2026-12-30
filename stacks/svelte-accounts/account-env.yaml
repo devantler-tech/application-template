@@ -11,3 +11,5 @@
     secretKeyRef:
       name: app-secrets
       key: better-auth-secret
+- name: ORIGIN
+  value: https://REPLACE_ME.platform.devantler.tech

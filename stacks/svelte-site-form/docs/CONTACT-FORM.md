@@ -12,9 +12,11 @@ signs in automatically. On your own Node host, you can connect the form to your 
    in the platform's guide. It takes two short files, and they name the mailbox that gets the messages.
 2. **Set the mailbox here.** Write the same address as `CONTACT_TO` in `deploy/contact-form-patch.yaml`.
    Amazon refuses mail to any other address.
-3. **Check the address of the site.** `ORIGIN` must be the address visitors use, such as
-   `https://example.com`. The form is refused when it is wrong.
-4. **Send a message** from the finished site, and check that it arrives.
+3. **Send a message** from the finished site, and check that it arrives.
+
+The form works at every address that shows the site: the preview, the customer's own domain and its `www` name.
+Nothing here changes when the domain is connected. A site with a form alone needs no `ORIGIN`. With it, the form is
+refused at every other address.
 
 The other values follow from the project's name, and the scaffold fills them in. `CONTACT_PROJECT` is that name.
 

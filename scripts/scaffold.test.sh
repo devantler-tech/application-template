@@ -391,9 +391,10 @@ check_svelte_site_form() {
 			(.containers[0].env[] | select(.name == "CONTACT_PROJECT" or .name == "AWS_ROLE_ARN") | .value)' "$work/form-render.yaml" | sort | tr '\n' ' ')
 		[ "$sender" = 'mail-sender arn:aws:iam::939001610192:role/mail-sender-demo-app mail-sender demo-app ' ] ||
 			fail "$label: the site sends as $sender"
-		yq eval -e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].env[]
-			| select(.name == "ORIGIN") | .value == "https://demo-app.platform.devantler.tech"' \
-			"$work/form-render.yaml" >/dev/null || fail "$label: the address of the site did not render"
+		# With one address set, the form is refused at the site's other addresses, such as the customer's own domain.
+		if grep -q 'name: ORIGIN' "$work/form-render.yaml"; then
+			fail "$label: the form works at only one of the site's addresses"
+		fi
 	fi
 	true
 }
@@ -419,8 +420,9 @@ check_svelte_site_payments() {
 		jq -e 'map(select(.kind == "Deployment"))[0].spec.template.spec |
 			.serviceAccountName == "mail-sender" and
 			([.containers[0].env[].valueFrom.secretKeyRef | select(.name == "demo-app-secrets") | .key] |
-			sort) == ["STRIPE_KEY", "STRIPE_WEBHOOK_SECRET"]' "$work/shop.json" >/dev/null ||
-			fail "$label: the shop needs the mail sender and both Stripe secrets"
+			sort) == ["STRIPE_KEY", "STRIPE_WEBHOOK_SECRET"] and
+			any(.containers[0].env[]; .name == "ORIGIN" and .value == "https://demo-app.platform.devantler.tech")' "$work/shop.json" >/dev/null ||
+			fail "$label: the shop needs the mail sender, both Stripe secrets and its address"
 		jq -e '[.[] | select(.kind == "ExternalSecret") | .spec.data[] | select(.remoteRef.key == "apps/demo-app/config") |
 			.secretKey] | sort == ["STRIPE_KEY", "STRIPE_WEBHOOK_SECRET"]' "$work/shop.json" >/dev/null ||
 			fail "$label: the keys must come from the tenant"
