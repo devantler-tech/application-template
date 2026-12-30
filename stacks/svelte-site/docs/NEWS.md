@@ -30,6 +30,9 @@ Use one entry in `texts` for each language in `src/lib/text.ts`. If you fetch po
 | `picture` | May be left out. A JPEG, PNG or WebP of 200 kB at most in `static/nyheder/` |
 | `texts` | A title of 60 characters at most and a text for each language, and what the picture shows. An empty line starts a new paragraph |
 
+If you [prepare a photo](WEBSITE.md#prepare-a-photo), move the WebP from `static/` into `static/nyheder/`
+and use `/nyheder/` followed by its file name in the post.
+
 To correct a post, change its entry. To remove it, delete the entry and its picture. `npm test` names the post
 when something is wrong with it.
 
@@ -59,8 +62,8 @@ The same command brings the [opening hours](HOURS.md#fetch-the-hours-from-an-add
 
 ### Fetch them every hour
 
-Set the repository variable `NEWS_ADDRESS` to the address, and `.github/workflows/update-news.yaml` fetches the posts
-every hour. In our customer portal, the operator finds the address on the project's page.
+Set the repository variable `NEWS_ADDRESS` to the full HTTPS address. For our portal, put the portal's
+origin before the path on the project's page. `.github/workflows/update-news.yaml` fetches the posts every hour.
 
 - **When a post or the opening hours changed,** the workflow makes a pull request with `src/lib/news.json`,
   `src/lib/hours.json` and the pictures of the posts, and nothing else. It merges by itself when the site's required
@@ -69,7 +72,8 @@ every hour. In our customer portal, the operator finds the address on the projec
 - **When a post or the opening hours can't be shown,** the run fails and the site stays as it was.
 
 Without the variable, the workflow is skipped. It needs a repository in devantler-tech, because our token broker gives
-it the right to make the pull request.
+it the right to make the pull request. With another host, arrange for that host to build and publish each
+merged change. Check a post and its removal on the website itself. A fetch alone cannot confirm publication.
 
 ## Before the first post
 
