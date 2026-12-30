@@ -33,6 +33,7 @@ jobs:
           - dotnet
           - svelte
           - svelte-entries
+          - svelte-accounts
           - svelte-site
           - svelte-site-form
           - svelte-site-payments
@@ -229,6 +230,15 @@ jobs:
           done
           docker logs demo-app
           exit 1
+      - name: 🚦 Test the accounts image and check each safeguard
+        if: matrix.stack == 'svelte-accounts'
+        working-directory: ${{ env.APP }}
+        run: |
+          set -eu
+          docker pull postgres:18-alpine
+          npm exec -- playwright install --with-deps chromium
+          ACCOUNT_IMAGE=demo-app npm run test:browser
+          npm run test:safety
       # As the platform runs it, and as a user the image does not know, without a place to write.
       - name: 🚦 Test the website image
         if: startsWith(matrix.stack, 'svelte-site')

@@ -1,13 +1,14 @@
 #!/usr/bin/env sh
 # scaffold.sh — turn a repository created from this template into your application.
 #
-# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]
+# Usage: scripts/scaffold.sh <go|go-job|dotnet|svelte|svelte-entries|svelte-accounts|svelte-site|svelte-site-form|svelte-site-payments|none|manifests> [--tenancy] [name]
 #
 #   go, dotnet, svelte
 #               lay that stack's source, tests, lint config, Dockerfile and CI job
 #               over the template, from stacks/<stack>/.
 #   go-job      a Go job that runs once; --tenancy schedules it as a CronJob.
 #   svelte-entries  a SvelteKit registration form, team list and CSV export.
+#   svelte-accounts  a SvelteKit app with email sign-in and a private page for each user.
 #   svelte-site     a SvelteKit website in Danish and English, built to finished files.
 #   svelte-site-form  the same website, with a contact form that sends mail.
 #   svelte-site-payments  the website with a form and fixed prices paid through Stripe Checkout.
@@ -34,7 +35,7 @@ fail() {
 }
 
 usage() {
-	sed -n '4,21p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
+	sed -n '4,22p' "$script_dir/scaffold.sh" | sed 's/^# \{0,1\}//'
 }
 
 stack=''
@@ -65,9 +66,9 @@ if [ -z "$stack" ]; then
 	exit 1
 fi
 case $stack in
-go | go-job | dotnet | svelte | svelte-entries | svelte-site | svelte-site-form | svelte-site-payments | none) ;;
+go | go-job | dotnet | svelte | svelte-entries | svelte-accounts | svelte-site | svelte-site-form | svelte-site-payments | none) ;;
 manifests) tenancy=1 ;;
-*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-site, svelte-site-form, svelte-site-payments, none or manifests" ;;
+*) fail "unknown stack '$stack': choose go, go-job, dotnet, svelte, svelte-entries, svelte-accounts, svelte-site, svelte-site-form, svelte-site-payments, none or manifests" ;;
 esac
 
 name=${name:-$(basename -- "$repo_root")}
@@ -181,7 +182,7 @@ go-job)
 	package_stack=go
 	rm -r deploy
 	;;
-svelte-entries | svelte-site | svelte-site-form | svelte-site-payments) package_stack=svelte ;;
+svelte-entries | svelte-accounts | svelte-site | svelte-site-form | svelte-site-payments) package_stack=svelte ;;
 esac
 
 copy_stack_files() (
@@ -189,7 +190,7 @@ copy_stack_files() (
 	# Fragments are merged into their owning files below; local build output stays behind.
 	(cd "$source_dir" && find . -type f) | while IFS= read -r file; do
 		case $file in
-		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | \
+		./AGENTS.fragment.md | ./.gitignore | ./.github/workflows/ci-job.yaml | ./browser-steps.yaml | ./registration-env.yaml | ./account-env.yaml | \
 			*/bin/* | */obj/* | */TestResults/* | */node_modules/* | */.svelte-kit/* | ./build/* | \
 			./move/* | ./test-results/* | ./playwright-report/* | ./.env | ./.env.*)
 			continue
@@ -220,8 +221,21 @@ else
 	source_dir=stacks/$stack
 	# Payments use the form's packages, browser steps, instructions and ignore list.
 	if [ "$stack" = svelte-site-payments ]; then source_dir=stacks/svelte-site-form; fi
+	stack_ignore=$source_dir/.gitignore
 	case $stack in
 	svelte-entries) copy_stack_files stacks/svelte ;;
+	svelte-accounts)
+		copy_stack_files stacks/svelte
+		# Take only the parts that both apps use. No team key or registration pages.
+		entries=stacks/svelte-entries
+		form=stacks/svelte-site-form
+		stack_ignore=$entries/.gitignore
+		cp "$entries/.dockerignore" "$entries/compose.yaml" .
+		cp "$entries/src/routes/+layout.svelte" "$entries/src/routes/+layout.ts" src/routes/
+		cp "$entries/src/lib/server/database.ts" "$form/src/lib/server/mail.ts" src/lib/server/
+		mkdir -p e2e
+		cp "$entries/e2e/screens.ts" "$form/e2e/mail-server.ts" e2e/
+		;;
 	svelte-site | svelte-site-form | svelte-site-payments)
 		copy_stack_files stacks/svelte
 		rm -r src/routes src/lib/server
@@ -264,10 +278,10 @@ s/{ front: Front,/{ shop: Shop, front: Front,/" 'src/routes/[...path]/+page.svel
 		echo 'See [payments](docs/PAYMENTS.md) before building the shop or changing its prices.' >>"$work/agents-stack.md"
 	fi
 	replace stack AGENTS.md "$work/agents-stack.md"
-	if [ -f "$source_dir/.gitignore" ]; then
+	if [ -f "$stack_ignore" ]; then
 		{
 			echo
-			cat "$source_dir/.gitignore"
+			cat "$stack_ignore"
 		} >>.gitignore
 	fi
 
@@ -302,7 +316,7 @@ s/{ front: Front,/{ shop: Shop, front: Front,/" 'src/routes/[...path]/+page.svel
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#; s#<title>app</title>#<title>$name</title>#; s#flagDomain = 'app'#flagDomain = '$name'#" \
 			package.json package-lock.json src/routes/+page.svelte src/lib/server/flags.ts
 		;;
-	svelte-entries | svelte-site | svelte-site-form | svelte-site-payments)
+	svelte-entries | svelte-accounts | svelte-site | svelte-site-form | svelte-site-payments)
 		rm -f src/lib/server/flags.ts src/lib/server/flags.test.ts
 		substitute "s#\"name\": \"app\"#\"name\": \"$name\"#" package.json package-lock.json
 		;;
@@ -345,9 +359,9 @@ EOF
 			keep image "$file"
 			drop manifests "$file"
 		done
-		if [ "$stack" = svelte-entries ]; then
-			sed 's/^/            /' "$source_dir/registration-env.yaml" >"$work/registration-env.yaml"
-			replace registrations deploy/deployment.yaml "$work/registration-env.yaml"
+		if [ "$stack" = svelte-entries ] || [ "$stack" = svelte-accounts ]; then
+			sed 's/^/            /' "$source_dir"/*-env.yaml >"$work/env.yaml"
+			replace registrations deploy/deployment.yaml "$work/env.yaml"
 		elif [ -f deploy/deployment.yaml ]; then
 			drop registrations deploy/deployment.yaml
 		fi
@@ -364,11 +378,19 @@ EOF
 			fi
 			;;
 		esac
-		if [ "$stack" = svelte-site-form ] || [ "$stack" = svelte-site-payments ]; then
-			cat >>deploy/kustomization.yaml <<'EOF'
-  - serviceaccount.yaml # signs in to send mail, see docs/CONTACT-FORM.md
+		if [ "$stack" = svelte-site-form ] || [ "$stack" = svelte-site-payments ] || [ "$stack" = svelte-accounts ]; then
+			mail_patch=contact-form-patch.yaml
+			if [ "$stack" = svelte-accounts ]; then
+				mail_patch=mail-patch.yaml
+				cp "$form/deploy/serviceaccount.yaml" deploy/
+				sed 's/the contact form adds/user accounts add/; s/CONTACT-FORM.md/ACCOUNTS.md/; s/CONTACT_TO/OWNER_EMAIL/; s/hej@example.invalid/owner@example.invalid/' \
+					"$form/deploy/contact-form-patch.yaml" >"deploy/$mail_patch"
+				substitute 's/EXAMPLE_KEY/better-auth-secret/; s/example_key/better_auth_secret/' deploy/externalsecret.yaml
+			fi
+			cat >>deploy/kustomization.yaml <<EOF
+  - serviceaccount.yaml # signs in to send mail
 patches:
-  - path: contact-form-patch.yaml
+  - path: $mail_patch
     target:
       kind: Deployment
 EOF
