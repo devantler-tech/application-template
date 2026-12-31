@@ -10,5 +10,6 @@ export const variables = defineEnvVars({
 	PGDATABASE: optional,
 	PGPASSWORD: optional,
 	ENTRY_RETENTION_DAYS: optional,
+	REGISTRATIONS_EXPORT_FILE: optional,
 	TEAM_ACCESS_KEY: optional
 });
