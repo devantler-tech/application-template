@@ -37,6 +37,23 @@ Set `ENTRY_RETENTION_DAYS` to the retention period you agreed with your team.
 The app defaults to 90 days. It deletes expired registrations at startup, hourly
 while running, and before the team reads or exports its list.
 
+## Save the registrations of a stopped website
+
+When the hosting ends, the operator saves the registrations for the customer. The app
+does this without starting the website. Use the app's own image or its build, give it the
+same database settings and `ENTRY_RETENTION_DAYS`, and name a file:
+
+```sh
+REGISTRATIONS_EXPORT_FILE=registrations.csv node build/index.js
+```
+
+The file is the same as the team's download, and only its owner can read it. Expired
+registrations are deleted first. The app prints how many it wrote, never a name or an
+address. If it can't read them all, it ends with an error and writes no file.
+
+Set `REGISTRATIONS_EXPORT_FILE` only for this command. A website that has it set stops
+after every start.
+
 ## Test against an isolated database
 
 Use a dedicated local test database with no real registrations. Set
