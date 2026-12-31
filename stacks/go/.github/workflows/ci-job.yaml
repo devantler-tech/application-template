@@ -8,7 +8,7 @@ jobs:
   stack:
     name: Go
     # The shared validator builds, tests, lints, scans and measures coverage.
-    uses: devantler-tech/.github/.github/workflows/validate-go-project.yaml@f737626c3e68216c0e821764177c77893d263329 # v28.22.1
+    uses: devantler-tech/.github/.github/workflows/validate-go-project.yaml@80621c39a589072599a43d4813b5174a262a1e44 # v28.22.10
     permissions:
       contents: read
       pull-requests: write # lint summaries; no branch-writing token on candidate runners
