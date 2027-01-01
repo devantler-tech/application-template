@@ -9,6 +9,10 @@ metadata:
   labels:
     app.kubernetes.io/name: app
 spec:
+  # Without this, a database that is created again gets the operator's newest PostgreSQL
+  # version, which can't restore the backups of an older one.
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
   instances: 1
   # CNPG auto-creates a `minAvailable` PodDisruptionBudget for the cluster,
   # which at a single instance deadlocks node drains (the one pod can never be
