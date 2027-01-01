@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { hash, sign } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { draft, searchable, siteUrl } from '#lib/site.ts';
 import { GET as robots } from '../src/routes/robots.txt/+server.ts';
 import { GET as sitemap } from '../src/routes/sitemap.xml/+server.ts';
+import { check, googleAccessToken, Problem, readReply } from './google-registration-auth.mjs';
 
 const root = siteUrl + '/';
 const map = root + 'sitemap.xml';
@@ -14,26 +15,13 @@ const verification = api + '/siteVerification/v1';
 const indexNow = 'https://api.indexnow.org/indexnow';
 const deadline = AbortSignal.timeout(7 * 60_000);
 
-// Only messages we wrote can reach the terminal. Even a JSON parse error can quote a secret.
-class Problem extends Error {}
-function check(ok, message) {
-	if (!ok) throw new Problem(message);
-}
-
 async function request(url, options = {}, limit = 64_000) {
 	const signal = AbortSignal.any([deadline, AbortSignal.timeout(10_000)]);
 	const answer = await fetch(url, { ...options, redirect: 'error', signal });
 	const { status } = answer;
 	check(status === 200 || (url === indexNow && status === 202) || (options.method === 'PUT' && status === 204), 'HTTP ' + status);
 	if (url.startsWith(root)) check(!/noindex|none/i.test(answer.headers.get('x-robots-tag')), 'X-Robots-Tag');
-	const chunks = [];
-	let size = 0;
-	for await (const chunk of answer.body ?? []) {
-		size += chunk.length;
-		check(size <= limit, 'Svaret er for stort. / The reply is too large.');
-		chunks.push(chunk);
-	}
-	return Buffer.concat(chunks).toString('utf8');
+	return readReply(answer, limit);
 }
 
 async function livePages() {
@@ -77,20 +65,6 @@ function readSmall(path) {
 	} finally {
 		closeSync(file);
 	}
-}
-
-async function login(account) {
-	const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-	const aud = 'https://oauth2.googleapis.com/token';
-	const iat = Math.floor(Date.now() / 1000);
-	const scope = api + '/auth/siteverification ' + api + '/auth/webmasters';
-	const claims = { iss: account.client_email, scope, aud, iat, exp: iat + 3600 };
-	const data = encode({ alg: 'RS256', typ: 'JWT' }) + '.' + encode(claims);
-	const assertion = data + '.' + sign('RSA-SHA256', Buffer.from(data), account.private_key).toString('base64url');
-	const body = new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion });
-	const { access_token } = JSON.parse(await request(aud, { method: 'POST', body }));
-	check(typeof access_token === 'string' && access_token.length > 0, 'Tjek login. / Check the login.');
-	return { authorization: 'Bearer ' + access_token, 'content-type': 'application/json' };
 }
 
 async function googleFile(name, key) {
@@ -149,7 +123,8 @@ async function register() {
 		google = receipt('google', account.client_email, owner);
 		name = readSmall(google);
 		if (!name) {
-			headers = await login(account);
+			const accessToken = await googleAccessToken(account, deadline);
+			headers = { authorization: 'Bearer ' + accessToken, 'content-type': 'application/json' };
 			const body = JSON.stringify({ site, verificationMethod: 'FILE' });
 			const file = JSON.parse(await request(verification + '/token', { method: 'POST', headers, body }));
 			check(file.method === 'FILE', 'Tjek metoden. / Check the method.');
