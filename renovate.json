@@ -6,11 +6,28 @@
     "The template owns this file; list it in .templatesyncignore to diverge."
   ],
   "extends": ["github>devantler-tech/.github:renovate-config"],
-  "enabledManagers": ["kubernetes", "kustomize"],
+  "enabledManagers": ["kubernetes", "kustomize", "custom.regex"],
   "kubernetes": {
     "managerFilePatterns": ["/^deploy/.+\\.ya?ml$/"]
   },
+  "customManagers": [
+    {
+      "description": "The Kubernetes manager reads only `image:` fields, so a database's `imageName` is found by the `# renovate:` comment above it.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^deploy/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+imageName:\\s*\\S+:(?<currentValue>\\S+)"
+      ],
+      "versioningTemplate": "docker"
+    }
+  ],
   "packageRules": [
+    {
+      "description": "A new major PostgreSQL version can't read the old backups, so it is a planned upgrade and never a routine update.",
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
     {
       "description": "cd.yaml pins this application's own image digest at release time.",
       "matchDatasources": ["docker"],
