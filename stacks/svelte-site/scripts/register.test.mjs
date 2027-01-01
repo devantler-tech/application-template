@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { isSupportedGooglePrivateKey } from './google-registration-auth.mjs';
 
 const root = 'https://bakery.test/';
 const pages = [root, root + 'en/'];
@@ -158,8 +159,7 @@ test('the auth-only CLI rejects missing or invalid shared credentials and argume
 	const { calls, run } = await authOnly(t);
 	const account = JSON.parse(credentials);
 	const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' });
-	const weak = generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
-	const invalidKeys = [undefined, 'private-reply', { key: account.private_key }, ec, weak];
+	const invalidKeys = [undefined, 'private-reply', { key: account.private_key }, ec];
 	const invalidCredentials = [
 		undefined, '', 'private-reply', 'null', 'x'.repeat(16_385), '{}',
 		JSON.stringify({ ...account, client_email: 'private-reply' }),
@@ -172,6 +172,12 @@ test('the auth-only CLI rejects missing or invalid shared credentials and argume
 	}
 	assert.match(await run(credentials, 1, [root]), /Run this command without arguments/);
 	assert.deepEqual(calls, []);
+});
+
+test('the auth-only CLI key policy rejects RSA metadata below the minimum', () => {
+	const key = (modulusLength) => ({ asymmetricKeyType: 'rsa', asymmetricKeyDetails: { modulusLength } });
+	assert.equal(isSupportedGooglePrivateKey(key(2047)), false);
+	assert.equal(isSupportedGooglePrivateKey(key(2048)), true);
 });
 
 test('the auth-only CLI reports provider failure without printing its payload or following redirects', async (t) => {

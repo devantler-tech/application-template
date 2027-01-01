@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createPrivateKey } from 'node:crypto';
-import { check, googleAccessToken, Problem } from './google-registration-auth.mjs';
+import { check, googleAccessToken, isSupportedGooglePrivateKey, Problem } from './google-registration-auth.mjs';
 
 const serviceAccountEmail = /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 
@@ -22,7 +22,7 @@ function readSharedAccount(value) {
 	} catch {
 		throw new Problem(message);
 	}
-	check(key.asymmetricKeyType === 'rsa' && key.asymmetricKeyDetails.modulusLength >= 2048, message);
+	check(isSupportedGooglePrivateKey(key), message);
 	return { client_email: email, private_key: key };
 }
 

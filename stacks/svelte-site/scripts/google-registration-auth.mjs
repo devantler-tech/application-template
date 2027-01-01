@@ -10,6 +10,10 @@ export function check(ok, message) {
 	if (!ok) throw new Problem(message);
 }
 
+export function isSupportedGooglePrivateKey(key) {
+	return key.asymmetricKeyType === 'rsa' && key.asymmetricKeyDetails.modulusLength >= 2048;
+}
+
 export async function readReply(answer, limit) {
 	const chunks = [];
 	let size = 0;
