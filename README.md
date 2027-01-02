@@ -105,8 +105,8 @@ The job makes one draft in memory. Read `docs/SCHEDULED-JOBS.md` before connecti
 an agreement. Both job starters accept `--tenancy`.
 
 To start a registration app, choose `scripts/scaffold.sh svelte-entries`. The
-scaffolded guide in `docs/REGISTRATIONS.md` covers the local database, start command,
-and team sign-in.
+[registration guide](stacks/svelte-entries/docs/REGISTRATIONS.md) covers local setup,
+team sign-in, retention and exporting registrations after hosting ends.
 
 For individual accounts, choose `scripts/scaffold.sh svelte-accounts`. See
 `docs/ACCOUNTS.md` in the app for the owner, mail setup and local tests.
