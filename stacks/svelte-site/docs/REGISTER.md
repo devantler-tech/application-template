@@ -20,8 +20,9 @@ ejerskab med din egen fil under **Indstillinger**. Så beholder du adgangen.
 ## Til den, der udgiver siden
 
 1. Slå Google Site Verification API og Google Search Console API til én gang i Google Cloud.
-   Opret én tjenestekonto til alle hjemmesider. Lad din adgangskodehåndtering give kommandoen kontoens
-   JSON-nøgle i `GOOGLE_SERVICE_ACCOUNT`. Gem den aldrig i projektet. Sæt `GOOGLE_OWNER` til den
+   Brug en tjenestekonto, der kun har adgang til denne hjemmeside. Lad din adgangskodehåndtering give
+   kommandoen kontoens JSON-nøgle i `GOOGLE_SERVICE_ACCOUNT`. Opbevar nøglen i adgangskodehåndteringen.
+   Sæt `GOOGLE_OWNER` til den
    mailadresse, kunden bruger hos Google.
 2. Udgiv siden på dens egen `siteUrl` med `draft` sat til `false` og `searchable` til `true`.
    Kør `npm run register` fra projektmappen. Uden login får Bing adresserne, og kunden kan følge trinene ovenfor.
@@ -30,6 +31,19 @@ ejerskab med din egen fil under **Indstillinger**. Så beholder du adgangen.
 
 Kommandoen stopper efter syv minutter. Kør den igen, hvis udgivelsen tager længere tid.
 Mappen `.registered/` husker lokalt, hvad der er sendt.
+
+### Tjek den fælles Google-konto
+
+Kør kommandoen fra roden af en gennemgået checkout af `devantler-tech/application-template`.
+Lad din adgangskodehåndtering give den fælles kontos JSON-nøgle i `GOOGLE_SHARED_SERVICE_ACCOUNT`
+udelukkende til denne kommando.
+
+```sh
+node stacks/svelte-site/scripts/check-google-registration-auth.mjs
+```
+
+Kommandoen tjekker, om Google udsteder et adgangstoken, og viser kun resultatet.
+Registrering med den fælles konto følges i [sag #486](https://github.com/devantler-tech/application-template/issues/486).
 
 ## Your website on Google and Bing
 
@@ -51,8 +65,9 @@ under **Settings** so you keep access.
 ### For the publisher
 
 1. Once in Google Cloud, enable the Google Site Verification API and Google Search Console API.
-   Create one service account for all sites. Have your secret manager supply its JSON key to the command
-   in `GOOGLE_SERVICE_ACCOUNT`. Keep it out of the project. Set `GOOGLE_OWNER` to the customer's Google email.
+   Use a service account with access limited to this site. Have your secret manager supply its JSON key
+   to the command in `GOOGLE_SERVICE_ACCOUNT`. Keep the key in your secret manager. Set `GOOGLE_OWNER`
+   to the customer's Google email.
 2. Publish at the site's own `siteUrl` with `draft` set to `false` and `searchable` to `true`.
    Run `npm run register` in the project folder. Without a login, Bing gets the addresses and the customer
    can follow the steps above.
@@ -61,3 +76,16 @@ under **Settings** so you keep access.
 
 The command stops after seven minutes. Run it again if publishing takes longer.
 The local `.registered/` folder remembers successful submissions.
+
+### Check the shared Google account
+
+Run the command from the root of a reviewed checkout of `devantler-tech/application-template`.
+Have your secret manager supply the shared account's JSON key in `GOOGLE_SHARED_SERVICE_ACCOUNT`
+only to this command.
+
+```sh
+node stacks/svelte-site/scripts/check-google-registration-auth.mjs
+```
+
+The command checks whether Google issues an access token and shows only the result.
+Registration with the shared account is tracked in [issue #486](https://github.com/devantler-tech/application-template/issues/486).
